@@ -2,8 +2,9 @@
 
 **The logo, explained.** The tile is a blue gradient, deep navy to azure:
 the depth of verification, and the cool counterpart to AI Asli's warm
-gradient. Two interlocking chain links in gold-to-orange are the isnad,
-the chain of transmission every claim must carry. Where the links
+gradient. Three interlocking chain links in gold-to-orange trace an S-curve:
+the isnad, the chain of transmission every claim must carry, drawn
+as the initial of Sah. Where the links
 overlap, the inverted space is cut as a tick in tile blue: validity is
 literally formed by the chain. No chain, no tick. The small gold star
 marks the verified claim, echoing the gold star on aibenar.dev.
@@ -49,17 +50,18 @@ answer text ──► claim extraction ──► cited sources ──► guarded
 1. **Extract.** Sentences that look like checkable factual claims are pulled out (figures, dates, named entities, assertion verbs). Questions and opinion are set aside as Unverifiable.
 2. **Fetch.** Each cited URL is fetched with SSRF guards: http/https only, no embedded credentials, default ports only, private and metadata addresses refused, redirects re-validated hop by hop (max 3), 512 KB body cap, 6-second timeout, text content types only.
 3. **Check.** Deterministic support tests per source:
-   - longest verbatim word-run shared between claim and source;
-   - key-term coverage (content words of the claim found in the source);
-   - figure matching (every number in the claim looked up in the source);
-   - primary-source test for regulatory claims (official gazettes, regulators, government domains).
+   - longest verbatim word-run shared between claim and source, and the share of the claim it covers;
+   - key-term coverage (whole-word matching, never substrings: "act" inside "action" is not evidence);
+   - figure matching (every number in the claim must appear in the supporting passage itself, not merely somewhere on the page);
+   - primary-source test for regulatory claims (official gazettes, regulators, government domains);
+   - contradiction guards: denial markers ("false", "will not", "asked whether"…) in the supporting passage cap the grade at Weak; qualification markers ("some", "only", "exempt", modal verbs…) against an absolute claim cap it at Supported.
 4. **Grade.** Published thresholds decide:
-   - **Verified (Sahih):** verbatim run ≥ 5 words, or coverage ≥ 75% with all figures matched; regulatory claims additionally need a primary source or a verbatim run.
-   - **Supported (Hasan):** coverage 40–75%, or figures partly matched, or direct support from a secondary source on a regulatory claim.
-   - **Weak (Da'if):** no citation, dead link (404/410), or coverage below 40% — the source does not contain the claim.
+   - **Verified (Sahih):** verbatim run ≥ 5 words covering ≥ 50% of the claim with ≥ 60% term coverage, or coverage ≥ 75% — in both cases with all figures matched in the supporting passage and no denial or qualification markers. Regulatory claims additionally need a primary source or a near-verbatim (≥ 80%) quotation.
+   - **Supported (Hasan):** coverage 40–75%, figures partly matched or matched only outside the supporting passage, a qualified/narrower version of the claim, or direct support from a secondary source on a regulatory claim.
+   - **Weak (Da'if):** no citation, dead link (404/410), coverage below 40%, or a cited source that denies or questions the claim.
    - **Unverifiable (Silent):** every source blocked (401/403/429), too little readable text, or the sentence is not a factual claim.
 
-Thresholds live in `worker/src/grade.js` (`THRESHOLDS`) and are covered by tests in `worker/test/`. Known limits, stated plainly: support is measured by term overlap and verbatim spans, so a source that paraphrases heavily can under-score, and a source that contains the claim's words while contradicting it can over-score. The chain display exists so you can spot both. Contradiction detection beyond figure mismatch is future work.
+Thresholds live in `worker/src/grade.js` (`THRESHOLDS`) and are covered by tests in `worker/test/`, including adversarial fixtures: a source denying the claim in the claim's own words, a hypothetical framing, "some, not all" narrowing, substring look-alikes, and figures that appear elsewhere on the page. Known limits, stated plainly: support is measured lexically at sentence level, so a heavily paraphrased support can under-score, and a contradiction expressed without denial or qualification markers can still over-score. The chain display exists so you can spot both; a Verified grade means the cited passage states the claim and passes these guards, checked mechanically.
 
 ## Install the extension (unpacked)
 
@@ -117,7 +119,7 @@ SECURITY.md            threat model and hardening notes
 
 ## Roadmap
 
-- **v0.2:** contradiction checks (negation and figure-context mismatch), per-claim citation pairing from inline markers, Firefox build.
+- **v0.2:** per-claim citation pairing from inline markers, deeper contradiction checks (figure-context mismatch), Firefox build.
 - **v0.3:** optional AI-assist phrasing of reasons, default off, allowed only when every sentence derives from fetched sources (deterministic template otherwise).
 - **Later:** source-finding for uncited claims (search, then grade what is found, labelled as found-not-cited), C2PA-aware grading for media claims, store listings.
 
