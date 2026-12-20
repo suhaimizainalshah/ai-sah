@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Sah — claim chains</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="AI Sah logo">
+      <div>
+        <div class="name serif">AI Sah</div>
+        <div class="tag">Every claim needs a chain.</div>
+      </div>
+    </div>
+
+    <button class="primary" id="grade">Grade this page's answer</button>
+
+    <section id="results" aria-live="polite"></section>
+
+    <h2 class="serif">How to read a grade</h2>
+    <ul class="rubric">
+      <li><strong>Verified (Sahih):</strong> a live source states the claim directly, figures matched. Regulatory claims need a primary source.</li>
+      <li><strong>Supported (Hasan):</strong> a relevant live source backs the claim partly or indirectly.</li>
+      <li><strong>Weak (Da'if):</strong> no working source, a dead link, or the source does not contain the claim.</li>
+      <li><strong>Unverifiable (Silent):</strong> the check could not be run (paywall, blocked, opinion). AI Sah says so rather than guessing.</li>
+    </ul>
+    <p class="rubric">Open “Chain of evidence” on any claim to see exactly what was checked: source status, term coverage, longest verbatim match, and figure matching.</p>
+
+    <div class="foot">
+      Sah, pronounced <em>sah</em>, Malay for valid. The grading method borrows
+      its discipline from isnad, the chain-of-transmission checks used for
+      over a thousand years to grade reports by the strength of their chain.
+      It is an evidence method, not a religious ruling.
+      Claim text is checked by the AI Sah Worker and never stored.
+      <a href="https://github.com/suhaimizainalshah/ai-sah" target="_blank" rel="noopener noreferrer">Full rubric and security notes</a>
+    </div>
+  </main>
+  <script src="render.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# AI Sah grading Worker.
+# Workers Free only: no bindings at all. The Worker is stateless by
+# design: claim text is checked inside the request and discarded.
+# Deploy: npx wrangler deploy   (see README.md, "Deploy the Worker")
+
+name = "ai-sah"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Required by `npx wrangler preview`, which Cloudflare Workers Builds
+# runs for pull-request branches.
+previews = { }
+
+[observability]
+enabled = true
