@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Sah</title>
+  <link rel="stylesheet" href="panel.css">
+  <style>body { width: 360px; }</style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="AI Sah logo">
+      <div>
+        <div class="name serif">AI Sah</div>
+        <div class="tag">Every claim needs a chain.</div>
+      </div>
+    </div>
+
+    <button class="primary" id="grade">Grade this page's answer</button>
+    <button class="ghost" id="open-panel">Open side panel</button>
+
+    <section id="results" aria-live="polite"></section>
+
+    <div class="foot">
+      Sah, pronounced <em>sah</em>, Malay for valid. Grades: Verified (Sahih),
+      Supported (Hasan), Weak (Da'if), Unverifiable (Silent).
+      Claim text is checked by the AI Sah Worker and never stored.
+      <a href="https://github.com/suhaimizainalshah/ai-sah" target="_blank" rel="noopener noreferrer">How grading works</a>
+    </div>
+  </main>
+  <script src="render.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
