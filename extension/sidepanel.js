@@ -8,28 +8,37 @@ const gradeBtn = document.getElementById("grade");
 
 async function showStored() {
   const stored = await chrome.storage.session.get(RESULT_KEY);
-  renderResults(resultsEl, stored[RESULT_KEY] || null);
+  renderResults(resultsEl, stored[RESULT_KEY] || null, grade);
 }
 
-gradeBtn.addEventListener("click", async () => {
+async function grade() {
   gradeBtn.disabled = true;
   gradeBtn.textContent = "Grading…";
-  renderResults(resultsEl, { status: "grading" });
+  renderResults(resultsEl, { status: "grading" }, grade);
   try {
     const reply = await chrome.runtime.sendMessage({ type: "ai-sah:grade-active-tab" });
-    if (!reply?.ok) throw new Error(reply?.error || "Grading failed.");
-    renderResults(resultsEl, reply.result);
+    if (!reply?.ok) {
+      renderResults(resultsEl, {
+        status: "error",
+        error: reply?.error || "Grading failed.",
+        serviceDown: Boolean(reply?.serviceDown),
+      }, grade);
+      return;
+    }
+    renderResults(resultsEl, reply.result, grade);
   } catch (err) {
-    renderResults(resultsEl, { status: "error", error: String(err?.message || err) });
+    renderResults(resultsEl, { status: "error", error: String(err?.message || err) }, grade);
   } finally {
     gradeBtn.disabled = false;
     gradeBtn.textContent = "Grade this page's answer";
   }
-});
+}
+
+gradeBtn.addEventListener("click", grade);
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "session" && changes[RESULT_KEY]) {
-    renderResults(resultsEl, changes[RESULT_KEY].newValue || null);
+    renderResults(resultsEl, changes[RESULT_KEY].newValue || null, grade);
   }
 });
 

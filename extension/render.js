@@ -89,7 +89,7 @@ function renderSummary(results) {
   return box;
 }
 
-function renderResults(container, result) {
+function renderResults(container, result, onRetry) {
   container.replaceChildren();
   if (!result) {
     container.appendChild(el("p", "status", "Select text on a page, or grade the page's main answer. Every claim needs a chain."));
@@ -100,12 +100,22 @@ function renderResults(container, result) {
     return;
   }
   if (result.status === "error") {
-    const e = el("div", "error", result.error || "Something went wrong.");
-    container.appendChild(e);
+    container.appendChild(el("div", "error", result.error || "Something went wrong."));
+    if (result.serviceDown) {
+      container.appendChild(el("p", "status", "Grading needs the AI Sah Worker. If this is a local build, deploy the Worker first (README: Deploy the Worker), then retry."));
+    }
+    if (typeof onRetry === "function") {
+      const retry = el("button", "ghost", "Retry grading");
+      retry.addEventListener("click", onRetry);
+      container.appendChild(retry);
+    }
     return;
   }
   if (result.pageTitle) {
     container.appendChild(el("p", "status", "From: " + result.pageTitle));
+  }
+  if (result.panelError) {
+    container.appendChild(el("p", "status", result.panelError));
   }
   container.appendChild(renderSummary(result.results || []));
   (result.results || []).forEach((r) => container.appendChild(renderClaim(r)));

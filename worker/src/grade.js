@@ -24,6 +24,11 @@ export const THRESHOLDS = {
   // …and the claim's key terms must be broadly present (word-boundary
   // matching, not substrings) for the span path to count.
   spanMinCoverage: 0.6,
+  // A long verbatim run (a full proposition stated directly) counts as
+  // direct support with strong term coverage even when the claim adds a
+  // trailing clause that dilutes the span share below directSpanShare.
+  longSpanWords: 8,
+  longSpanCoverage: 0.65,
   // Key-term coverage at or above this, with all claim numbers matched in
   // the supporting passage, counts as direct support even without a long
   // shared span.
@@ -78,12 +83,22 @@ export function normaliseText(s) {
     .trim();
 }
 
+// Citation markers ("[1]", "[12]") are pointers to the reference list,
+// not claim content. Left in, "[2]" counts as the figure 2 and can
+// manufacture figure matches. Grading always runs on marker-free text;
+// the original claim text is kept for display by the caller.
+export function stripCitationMarkers(text) {
+  return String(text ?? "").replace(/\[\d+\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function keyTerms(claimText) {
   const words = normaliseText(claimText).split(" ").filter(Boolean);
   const terms = [];
   for (const w of words) {
     const bare = w.replace(/%$/, "").replace(/\.$/, "");
-    if (bare.length < 3) continue;
+    // Two-letter terms count ("ai", "eu", "uk"): they carry topic signal
+    // that coverage would otherwise miss. Single letters do not.
+    if (bare.length < 2) continue;
     if (STOPWORDS.has(bare)) continue;
     if (/^\d+$/.test(bare)) continue; // numbers handled separately
     terms.push(bare);
@@ -190,6 +205,53 @@ export function claimFlags(claimText) {
   };
 }
 
+// Longest verbatim run of claim words inside one sentence, with its word
+// range in that sentence. The modal guard uses the range: a modal word
+// ("may", "proposed") only qualifies the claim when it governs the
+// matched proposition — inside or before the matched run. A distant
+// "may" later in a long merged sentence does not narrow a directly
+// stated claim.
+export function spanInfoInSentence(claimText, sentence) {
+  const claim = normaliseText(claimText).split(" ").filter(Boolean);
+  const words = normaliseText(sentence).split(" ").filter(Boolean);
+  let best = { spanWords: 0, start: -1, end: -1 };
+  for (let i = 0; i < claim.length; i++) {
+    const run = [];
+    for (let j = i; j < claim.length; j++) {
+      run.push(claim[j]);
+      let found = false;
+      for (let k = 0; k + run.length <= words.length; k++) {
+        let ok = true;
+        for (let m = 0; m < run.length; m++) {
+          if (words[k + m] !== run[m]) { ok = false; break; }
+        }
+        if (ok) {
+          found = true;
+          if (run.length > best.spanWords) best = { spanWords: run.length, start: k, end: k + run.length - 1 };
+          break;
+        }
+      }
+      if (!found && run.length > best.spanWords + 2) break;
+    }
+  }
+  return best;
+}
+
+export function modalIndexInSentence(sentence) {
+  const words = normaliseText(sentence).split(" ").filter(Boolean);
+  let idx = -1;
+  for (const p of MODAL_MARKERS) {
+    const pw = p.split(" ");
+    for (let k = 0; k + pw.length <= words.length; k++) {
+      if (pw.every((w, m) => words[k + m] === w)) {
+        if (idx < 0 || k < idx) idx = k;
+        break;
+      }
+    }
+  }
+  return idx;
+}
+
 // Longest run of consecutive claim words that appears verbatim in the source.
 export function longestSpanWords(claimText, sourceText) {
   const claim = normaliseText(claimText).split(" ").filter(Boolean);
@@ -253,15 +315,16 @@ export function scoreSource(claimText, source) {
   };
   if (source.status !== "live" || !source.text) return base;
   const text = source.text;
-  const terms = keyTerms(claimText);
+  const gradingText = stripCitationMarkers(claimText);
+  const terms = keyTerms(gradingText);
   const tokens = tokenSet(text);
   const present = terms.filter((t) => termPresent(t, tokens));
   base.termsMatched = present.length;
   base.coverage = terms.length ? present.length / terms.length : 0;
-  base.spanWords = longestSpanWords(claimText, text);
-  const claimWords = normaliseText(claimText).split(" ").filter(Boolean).length;
+  base.spanWords = longestSpanWords(gradingText, text);
+  const claimWords = normaliseText(gradingText).split(" ").filter(Boolean).length;
   base.spanShare = claimWords ? base.spanWords / claimWords : 0;
-  const nums = extractNumbers(claimText);
+  const nums = extractNumbers(gradingText);
   const srcNums = new Set(extractNumbers(text));
   base.numbersTotal = nums.length;
   base.numbersMatched = nums.filter((n) => srcNums.has(n)).length;
@@ -272,7 +335,7 @@ export function scoreSource(claimText, source) {
   // Verified — a matching number in a footer or an unrelated table is
   // not support. Denial/qualification markers are read from the best
   // sentence and from the sentence carrying the longest verbatim run.
-  const cf = claimFlags(claimText);
+  const cf = claimFlags(gradingText);
   let best = null;
   let spanBest = null;
   for (const sentence of splitSentences(text)) {
@@ -280,7 +343,7 @@ export function scoreSource(claimText, source) {
     const matched = terms.filter((t) => termPresent(t, sTokens)).length;
     const sNums = new Set(extractNumbers(sentence));
     const numsIn = nums.filter((n) => sNums.has(n)).length;
-    const spanIn = longestSpanWords(claimText, sentence);
+    const spanIn = longestSpanWords(gradingText, sentence);
     const cand = { sentence, matched, numsIn, spanIn };
     if (
       !best ||
@@ -298,8 +361,19 @@ export function scoreSource(claimText, source) {
     const flagsSpan = spanBest ? sentenceFlags(spanBest.sentence) : flagsBest;
     base.denial = flagsBest.denial || flagsSpan.denial;
     base.denialPhrase = flagsBest.denialPhrase ?? flagsSpan.denialPhrase;
+    // Modal words cap only when they govern the matched proposition:
+    // inside or before the verbatim run in the supporting sentence, or
+    // when there is no direct run for them to sit outside of. A modal
+    // word trailing far behind a directly stated claim (common in long
+    // merged page sentences) does not narrow it.
+    const spanInfo = spanInfoInSentence(gradingText, best.sentence);
+    const modalIdx = modalIndexInSentence(best.sentence);
+    const modalCaps =
+      flagsBest.modal &&
+      (spanInfo.spanWords < THRESHOLDS.directSpanWords ||
+        (modalIdx >= 0 && modalIdx <= spanInfo.end));
     base.qualified =
-      (cf.universal && flagsBest.partial) || (cf.assertive && flagsBest.modal);
+      (cf.universal && flagsBest.partial) || (cf.assertive && modalCaps);
     if (best.matched > 0) {
       const s = best.sentence.replace(/\s+/g, " ").trim();
       base.excerpt = s.length > 220 ? s.slice(0, 220).trim() + "…" : s;
@@ -330,7 +404,7 @@ export function findExcerpt(claimText, sourceText, windowChars = 220) {
 // sources: scored source objects from scoreSource(), one per cited URL
 //          (plus any the caller found; v0.1 grades cited sources only).
 export function gradeClaim(claim, sources) {
-  const text = String(claim?.text ?? "");
+  const text = stripCitationMarkers(String(claim?.text ?? ""));
   const chain = sources.map((s) => ({ ...s }));
 
   if (!looksCheckable(text)) {
@@ -401,6 +475,8 @@ export function gradeClaim(claim, sources) {
       ((s.spanWords >= THRESHOLDS.directSpanWords &&
         s.spanShare >= THRESHOLDS.directSpanShare &&
         s.coverage >= THRESHOLDS.spanMinCoverage) ||
+        (s.spanWords >= THRESHOLDS.longSpanWords &&
+          s.coverage >= THRESHOLDS.longSpanCoverage) ||
         s.coverage >= THRESHOLDS.directCoverage)
   );
   const directPrimary = direct.filter((s) => s.primary);
@@ -422,10 +498,13 @@ export function gradeClaim(claim, sources) {
     };
   }
 
+  // Partial support needs real term overlap. A matched figure plus one
+  // generic term is not support; the figure path requires at least two
+  // matched terms and a fifth of the claim's terms present.
   const partial = usable.filter(
     (s) =>
       s.coverage >= THRESHOLDS.partialCoverage ||
-      (s.numbersMatched > 0 && s.coverage >= 0.1 && (s.termsMatched ?? 0) >= 1)
+      (s.numbersMatched > 0 && s.coverage >= 0.2 && (s.termsMatched ?? 0) >= 2)
   );
 
   // Denial guard: a source that engages the claim's words in order to

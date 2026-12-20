@@ -37,19 +37,57 @@ async function collectFromTab(tabId) {
   return response;
 }
 
+function serviceError(message, serviceDown) {
+  const e = new Error(message);
+  e.serviceDown = Boolean(serviceDown);
+  return e;
+}
+
 async function gradeClaims(claims) {
   const workerUrl = await getWorkerUrl();
-  const res = await fetch(workerUrl + "/grade", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ claims }),
-  });
+  let res;
+  try {
+    res = await fetch(workerUrl + "/grade", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claims }),
+    });
+  } catch {
+    throw serviceError(
+      `Could not reach the grading service at ${workerUrl}. It may not be deployed yet, or you are offline.`,
+      true
+    );
+  }
   if (!res.ok) {
     let detail = "";
     try { detail = (await res.json())?.error || ""; } catch { /* non-JSON error */ }
-    throw new Error(`Grading service replied ${res.status}${detail ? ": " + detail : ""}`);
+    if (res.status === 404) {
+      throw serviceError(
+        `Grading service not found (404) at ${workerUrl}. The AI Sah Worker is probably not deployed yet — deploy it, then retry.`,
+        true
+      );
+    }
+    if (res.status === 429) {
+      throw serviceError("The grading service is rate-limiting requests. Wait a few seconds and retry.", false);
+    }
+    throw serviceError(
+      `Grading service replied ${res.status}${detail ? ": " + detail : ""}`,
+      res.status >= 500
+    );
   }
   return res.json();
+}
+
+async function checkHealth() {
+  const workerUrl = await getWorkerUrl();
+  try {
+    const res = await fetch(workerUrl + "/health", { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return { ok: false, workerUrl, error: `replied ${res.status}` };
+    const body = await res.json();
+    return { ok: Boolean(body?.ok), workerUrl, version: body?.version || "" };
+  } catch {
+    return { ok: false, workerUrl, error: "unreachable" };
+  }
 }
 
 async function runGrading(tab) {
@@ -68,18 +106,34 @@ async function runGrading(tab) {
 }
 
 async function openPanelAndGrade(tab) {
-  // Open the panel first so the user sees progress, then grade.
+  // sidePanel.open() only works in response to a user gesture, so it is
+  // called first, synchronously, before any await can drop the gesture
+  // (context-menu and shortcut handlers carry one; a runtime message
+  // from the popup does not, which is why the popup opens the panel
+  // itself). A failed open never blocks grading: the result is stored
+  // and the panel shows it whenever it is opened.
+  const openPromise = chrome.sidePanel.open({ tabId: tab.id }).then(
+    () => null,
+    (err) => err
+  );
   await chrome.storage.session.set({
     [RESULT_KEY]: { status: "grading", pageTitle: tab.title || "", pageUrl: tab.url || "" },
   });
   try {
-    await chrome.sidePanel.open({ tabId: tab.id });
-  } catch { /* panel may already be open */ }
-  try {
-    await runGrading(tab);
+    const result = await runGrading(tab);
+    const openErr = await openPromise;
+    if (openErr) {
+      result.panelError =
+        "The side panel could not open automatically. Use the side panel button in the Chrome toolbar to see these grades.";
+      await chrome.storage.session.set({ [RESULT_KEY]: result });
+    }
   } catch (err) {
     await chrome.storage.session.set({
-      [RESULT_KEY]: { status: "error", error: String(err?.message || err) },
+      [RESULT_KEY]: {
+        status: "error",
+        error: String(err?.message || err),
+        serviceDown: Boolean(err?.serviceDown),
+      },
     });
   }
 }
@@ -115,15 +169,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return runGrading(tab);
     })()
       .then((result) => sendResponse({ ok: true, result }))
-      .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
+      .catch((err) =>
+        sendResponse({ ok: false, error: String(err?.message || err), serviceDown: Boolean(err?.serviceDown) })
+      );
     return true;
   }
-  if (msg?.type === "ai-sah:open-panel") {
-    (async () => {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id) await chrome.sidePanel.open({ tabId: tab.id });
-    })()
-      .then(() => sendResponse({ ok: true }))
+  if (msg?.type === "ai-sah:health") {
+    checkHealth()
+      .then((health) => sendResponse({ ok: true, health }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }
