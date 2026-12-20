@@ -38,6 +38,14 @@ For over a thousand years, scholars graded transmitted reports by their *isnad*:
 
 AI Sah borrows that discipline for machine text. A fluent paragraph with a dead citation is a broken chain in good clothes. The grades describe evidence chains, mechanically checked. This is an evidence method, not a religious ruling, and AI Sah makes no claim beyond what the cited sources support. A Verified grade means "the cited source says this, checked mechanically" — it is not a guarantee that the source itself is right.
 
+## How AI Sah differs
+
+AI Sah is a reader-facing tool. It takes an AI-generated answer a person is already looking at, extracts its checkable claims, fetches the sources those claims cite, and grades each claim against the source text itself: does the cited passage state this, with its figures, and without denying or narrowing it? The checks are deterministic and mechanical (verbatim spans, whole-word coverage, figures in the supporting passage, denial and qualification guards), they run in a browser extension, a one-page site demo and a small stateless Worker, and every grade is shown with its chain so the reader can inspect the excerpt behind it. There is no model in the grading path, no registry of transmitters to maintain, and no pipeline to integrate.
+
+That is a different job from developer provenance tooling such as [ISNAD](https://isnadhq.com/) (`pip install isnad`), which grades the transmitters that handled a claim inside an AI pipeline (source, retriever, model, tool, agent), caps the chain at its weakest link, and exports signed, tamper-detecting audit records as evidence for governance review. ISNAD states plainly that it grades who handled a claim, not whether the claim or its upstream source is true. AI Sah does the complementary, smaller thing at the reading end: it does not grade pipeline components or produce audit records, and it does not judge whether a source is correct. It checks one link a reader can verify on the spot, claim against cited passage, and says Silent when it cannot check.
+
+Both projects borrow isnad as an evidence discipline, the insistence that a claim travel with a chain that can be inspected. In AI Sah the grades are English-first (Verified, Supported, Weak, Unverifiable) with the Arabic method terms alongside, and the framing stays methodological throughout: an evidence-grading discipline, never a religious certification.
+
 ## How grading works
 
 ```
