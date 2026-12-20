@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Sah — Every claim needs a chain</title>
+  <link rel="canonical" href="https://aibenar.dev/ai-sah/">
+  <meta name="description" content="AI Sah grades AI-generated claims by their chain of evidence: Verified (Sahih), Supported (Hasan), Weak (Da'if), Unverifiable (Silent). Sah, pronounced sah, Malay for valid.">
+  <link rel="icon" href="site/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site/styles.css">
+</head>
+<body>
+  <svg class="stars" aria-hidden="true" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMin slice">
+    <g stroke="#c9a227" stroke-opacity="0.35" fill="#c9a227">
+      <polyline points="120,140 240,90 360,150 480,100" fill="none"/>
+      <polyline points="820,80 930,150 1050,110 1130,190" fill="none"/>
+      <polyline points="620,220 720,170 830,230" fill="none"/>
+      <circle cx="120" cy="140" r="3"/><circle cx="240" cy="90" r="3"/><circle cx="360" cy="150" r="3"/><circle cx="480" cy="100" r="3"/>
+      <circle cx="820" cy="80" r="3"/><circle cx="930" cy="150" r="3"/><circle cx="1050" cy="110" r="3"/><circle cx="1130" cy="190" r="3"/>
+      <circle cx="620" cy="220" r="2.5"/><circle cx="720" cy="170" r="2.5"/><circle cx="830" cy="230" r="2.5"/>
+      <circle cx="180" cy="320" r="2"/><circle cx="1020" cy="330" r="2"/><circle cx="540" cy="60" r="2"/><circle cx="70" cy="520" r="2"/><circle cx="1150" cy="520" r="2"/>
+    </g>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="#top">
+      <img src="site/logo.svg" alt="AI Sah logo" width="40" height="40">
+      <span class="brand-name">AI Sah</span>
+    </a>
+    <nav aria-label="Page">
+      <a href="#try">Try it</a>
+      <a href="#grades">Grades</a>
+      <a href="#method">Method</a>
+      <a href="privacy.html">Privacy</a>
+      <a class="nav-cta" href="#get">Get the extension</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <p class="kicker">Chain-of-evidence grading for AI answers</p>
+      <h1>Every claim needs a chain.</h1>
+      <p class="lede">AI Sah checks the claims inside an AI answer against their cited sources and grades each one: <strong>Verified (Sahih)</strong>, <strong>Supported (Hasan)</strong>, <strong>Weak (Da'if)</strong>, or <strong>Unverifiable (Silent)</strong> when no check is possible. You see the chain, not just the verdict.</p>
+      <p class="pronounce">Sah, pronounced <em>sah</em>, Malay for valid.</p>
+    </section>
+
+    <section id="try" class="panel" aria-labelledby="try-h">
+      <h2 id="try-h">Try it now</h2>
+      <p>Paste an AI answer below. Numbered citations like [1] are matched to the demo sources; add your own source URLs (one per line) to grade against them. <strong>Demo mode:</strong> this page grades in your browser against bundled sample sources so you can see the method work. The extension checks live pages through the AI Sah Worker.</p>
+      <label for="answer">AI answer to grade</label>
+      <textarea id="answer" rows="6"></textarea>
+      <label for="sources">Source URLs for [1], [2], [3]… (optional, one per line)</label>
+      <textarea id="sources" rows="3" placeholder="https://eur-lex.europa.eu/…"></textarea>
+      <div class="row">
+        <button id="grade-btn" class="primary" type="button">Grade the claims</button>
+        <button id="sample-btn" class="ghost" type="button">Restore sample</button>
+      </div>
+      <p id="mode-note" class="note" role="status"></p>
+      <div id="summary" class="summary" aria-live="polite"></div>
+      <div id="results" aria-live="polite"></div>
+    </section>
+
+    <section id="grades" aria-labelledby="grades-h">
+      <h2 id="grades-h">The four grades</h2>
+      <div class="grade-grid">
+        <article class="grade-card sahih">
+          <span class="chip sahih">Verified · Sahih</span>
+          <p>A live source states the claim directly: a verbatim run of five or more words, or at least 75% key-term coverage with every figure in the claim matched. Regulatory claims need a primary source (official gazette, regulator, government) for this grade.</p>
+        </article>
+        <article class="grade-card hasan">
+          <span class="chip hasan">Supported · Hasan</span>
+          <p>A live, relevant source backs the claim partly or indirectly: 40–75% term coverage, some figures matched, or direct support from a secondary source on a regulatory claim.</p>
+        </article>
+        <article class="grade-card daif">
+          <span class="chip daif">Weak · Da'if</span>
+          <p>The chain is broken: no source cited, the link is dead, or the source opens but does not contain the claim. An uncited assertion is Weak by definition.</p>
+        </article>
+        <article class="grade-card silent">
+          <span class="chip silent">Unverifiable · Silent</span>
+          <p>The check could not be run: paywall, bot protection, too little readable text, or the sentence is opinion rather than a factual claim. AI Sah says so instead of guessing.</p>
+        </article>
+      </div>
+      <p class="note">Every grade ships with its chain: claim → source → checks (status, coverage, longest match, figures) → grade. Thresholds are published in the <a href="https://github.com/suhaimizainalshah/ai-sah">repository</a> and covered by tests.</p>
+    </section>
+
+    <section id="method" aria-labelledby="method-h">
+      <h2 id="method-h">The method: isnad, borrowed as discipline</h2>
+      <p>For over a thousand years, scholars graded transmitted reports by their <em>isnad</em>: the chain of narrators carrying a report back to its source. A report with an unbroken chain of reliable transmitters was graded <em>sahih</em> (sound); a good but imperfect chain, <em>hasan</em>; a broken or unreliable chain, <em>da'if</em> (weak). The grade was never about whether the report sounded plausible. It was about whether the chain held.</p>
+      <p>AI answers need the same discipline. A fluent paragraph with a dead citation is a broken chain wearing good clothes. AI Sah applies the isnad habit to machine text: trace each claim to its source, check the link, grade the chain, show your working. It is an evidence method, not a religious ruling, and it makes no claim beyond what the sources support.</p>
+      <ol class="steps">
+        <li><strong>Extract.</strong> Checkable factual claims are pulled from the answer; questions and opinion are set aside as Unverifiable.</li>
+        <li><strong>Fetch.</strong> Each cited source is opened through SSRF-guarded fetching: public http/https only, redirect and size limits, timeouts.</li>
+        <li><strong>Check.</strong> Deterministic tests: is the source live, does its text contain the claim (verbatim span, term coverage), do the figures match?</li>
+        <li><strong>Grade.</strong> The chain decides the grade. No chain, no credit.</li>
+      </ol>
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-h">
+      <h2 id="privacy-h">Privacy and security</h2>
+      <ul class="ticks">
+        <li><strong>Nothing stored.</strong> The Worker checks claim text inside the request and discards it. No accounts, no claim logs, no analytics.</li>
+        <li><strong>Gesture-only reading.</strong> The extension reads a page only when you click, use the menu, or press the shortcut. It never runs on page load.</li>
+        <li><strong>Fetched pages are data, never instructions.</strong> Source text is compared as text and escaped on display; prompt injection in a fetched page cannot steer the grader.</li>
+        <li><strong>SSRF-hardened fetching.</strong> Private IPs, metadata endpoints, credential-bearing URLs and non-web ports are refused; redirects are re-validated hop by hop.</li>
+        <li><strong>Minimal permissions.</strong> activeTab, scripting, sidePanel, storage (settings only), contextMenus, and host access to the grading Worker alone. No broad site access.</li>
+      </ul>
+      <p class="note">Full privacy policy: <a href="privacy.html">privacy.html</a>. Full threat model: <a href="https://github.com/suhaimizainalshah/ai-sah/blob/main/SECURITY.md">SECURITY.md</a> in the repository.</p>
+    </section>
+
+    <section id="get" class="panel cta" aria-labelledby="get-h">
+      <h2 id="get-h">Get AI Sah</h2>
+      <p>Install the Chrome extension to grade selections and AI answers in place, with the full chain in the side panel. The code is open: read the rubric, run the tests, check the Worker yourself.</p>
+      <div class="row">
+        <a class="primary link-btn" href="https://github.com/suhaimizainalshah/ai-sah">Extension on GitHub</a>
+        <a class="ghost link-btn" href="https://aibenar.dev">AI Benar Advisory</a>
+      </div>
+      <p class="note">Need AI governance that holds up in front of a regulator? AI Benar Advisory helps teams meet EU, ASEAN, South Korea and Gulf AI rules with evidence, not adjectives. <a href="https://aibenar.dev">Book a free 20-minute call</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>AI Sah · part of the AI Benar family: Benar (true), Asli (genuine), Sah (valid). Built by <a href="https://aibenar.dev">AI Benar Advisory</a>. Grades describe evidence chains, not the truth of the underlying world: a Verified claim is one whose cited source says it, checked mechanically.</p>
+  </footer>
+
+  <script src="site/claims.js"></script>
+  <script src="site/demo-data.js"></script>
+  <script type="module" src="site/app.js"></script>
+</body>
+</html>

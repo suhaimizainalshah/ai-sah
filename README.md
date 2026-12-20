@@ -113,9 +113,18 @@ manifest.json          MV3 manifest (load this folder unpacked)
 extension/             popup, side panel, content script, background worker, icons
 worker/                Cloudflare Worker: src/grade.js (rubric), src/fetch-source.js (SSRF guards), src/index.js (API), test/
 site/                  static explainer + in-browser demo (same grade.js)
+index.html             GitHub Pages root (serves the site at aibenar.dev/ai-sah/)
+privacy.html           privacy policy (linked from the extension and store listing)
+store/                 Chrome Web Store listing copy and images
 assets/                logo.svg, logo PNGs, family lineup
 SECURITY.md            threat model and hardening notes
 ```
+
+## Website and store
+
+- Live site (GitHub Pages, served from this repo): https://aibenar.dev/ai-sah/
+- Privacy policy: https://aibenar.dev/ai-sah/privacy.html
+- Chrome Web Store pack (listing copy, permission justifications, images): [store/STORE_LISTING.md](store/STORE_LISTING.md)
 
 ## Roadmap
 

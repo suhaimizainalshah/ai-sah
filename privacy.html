@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Sah — Privacy Policy</title>
+  <meta name="description" content="AI Sah privacy policy: what the extension reads, what is sent for grading, and what is never collected or stored.">
+  <link rel="canonical" href="https://aibenar.dev/ai-sah/privacy.html">
+  <link rel="icon" href="site/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site/styles.css">
+  <style>
+    .policy { max-width: 760px; margin: 0 auto; padding: 24px 20px 64px; }
+    .policy h2 { margin-top: 2em; }
+    .policy li { margin: 0.4em 0; }
+    .updated { opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">
+      <img src="site/logo.svg" alt="AI Sah logo" width="40" height="40">
+      <span class="brand-name">AI Sah</span>
+    </a>
+    <nav aria-label="Page">
+      <a href="./#try">Try it</a>
+      <a href="./#grades">Grades</a>
+      <a href="./#method">Method</a>
+      <a class="nav-cta" href="./#get">Get the extension</a>
+    </nav>
+  </header>
+
+  <main class="policy">
+    <h1>Privacy Policy</h1>
+    <p class="updated">AI Sah (Chrome extension, grading Worker, and this website). Last updated: 20 December 2026.</p>
+
+    <p><strong>The short version:</strong> AI Sah reads text only when you ask it to, sends only the claims and citation links needed for grading, and stores none of it. There are no accounts, no analytics, and no tracking.</p>
+
+    <h2>What the extension reads</h2>
+    <ul>
+      <li>The extension reads a page <strong>only on your action</strong>: clicking the toolbar button or popup button, choosing a right-click menu item, or pressing the keyboard shortcut (Alt+Shift+V). It never runs on page load and has no always-on content script.</li>
+      <li>When you act, it reads either <strong>the text you have selected</strong>, or, if nothing is selected, <strong>the page's main answer block</strong> (the largest article or answer-like region), together with the <strong>citation links inside that region</strong>.</li>
+      <li>From that text it extracts checkable factual claims locally, in your browser. Nothing else on the page is read.</li>
+    </ul>
+
+    <h2>What leaves your device</h2>
+    <ul>
+      <li>To grade, the extension sends the extracted <strong>claim texts</strong> (at most 12 claims, each capped at 1,200 characters) and their <strong>cited source URLs</strong> (at most 4 per claim) to the AI Sah grading Worker at <code>ai-sah.suhaimizainalshah.workers.dev</code>, over HTTPS.</li>
+      <li>The Worker then fetches each cited source page itself, so it can check whether the source actually states the claim. Those fetches go to the sites you cited; they carry no information about you beyond the request itself.</li>
+      <li>Nothing else is transmitted: no page history, no full page copies, no identifiers, no cookies.</li>
+    </ul>
+
+    <h2>What is stored</h2>
+    <ul>
+      <li><strong>On the server: nothing.</strong> The Worker is stateless by design and has no database. Claim text is checked inside the single request and discarded. The application code does not log claim content. (Cloudflare, the hosting platform, processes standard request metadata such as IP addresses to deliver and protect the service; the Worker also uses the IP address transiently, in memory only, to rate-limit abuse. It is not written to any store.)</li>
+      <li><strong>On your device:</strong> the most recent grading result is kept in session storage so the side panel can display it; it is cleared when the browser closes. One setting (the Worker address, if you change it) is kept in local extension storage. Nothing is synced to any account.</li>
+    </ul>
+
+    <h2>What is never collected</h2>
+    <ul>
+      <li>No browsing history, no list of pages you visit, no keystrokes.</li>
+      <li>No accounts, names, email addresses, or contact details.</li>
+      <li>No analytics, advertising, or tracking of any kind, in the extension or the Worker.</li>
+      <li>Your data is never sold, shared for marketing, or used for any purpose other than returning your grades.</li>
+    </ul>
+
+    <h2>This website and the demo</h2>
+    <ul>
+      <li>The "Try it" demo on the AI Sah home page grades entirely in your browser against bundled sample sources. Text you paste there is not sent anywhere.</li>
+      <li>The website loads fonts from Google Fonts, which means your browser requests font files from Google's servers when you view the page. The site sets no cookies and runs no analytics.</li>
+    </ul>
+
+    <h2>Permissions, in plain words</h2>
+    <ul>
+      <li><strong>activeTab + scripting:</strong> read the current page's selected text or answer block, only when you invoke AI Sah.</li>
+      <li><strong>sidePanel:</strong> show grades and chains of evidence in Chrome's side panel.</li>
+      <li><strong>storage:</strong> keep the last result for the panel (session only) and your settings.</li>
+      <li><strong>contextMenus:</strong> add "Grade selection with AI Sah" to the right-click menu.</li>
+      <li><strong>Host access to the grading Worker only:</strong> send claims for grading. AI Sah requests no access to any other site.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>AI Sah is a general-audience reading tool and collects no personal data from anyone, including children.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, the updated version will be published at this address with a new date. The extension's behaviour is open source, so any change can be checked against the code.</p>
+
+    <h2>Contact</h2>
+    <p>Questions or concerns: open an issue in the <a href="https://github.com/suhaimizainalshah/ai-sah/issues">AI Sah GitHub repository</a>, or reach the developer through <a href="https://aibenar.dev">AI Benar Advisory</a>.</p>
+
+    <p><a href="./">Back to AI Sah</a> · <a href="https://github.com/suhaimizainalshah/ai-sah">Source code</a> · <a href="https://github.com/suhaimizainalshah/ai-sah/blob/main/SECURITY.md">Security notes</a></p>
+  </main>
+</body>
+</html>
