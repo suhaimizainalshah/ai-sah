@@ -152,11 +152,46 @@ async function readCapped(response) {
 
 // Fetch one source. Returns { url, status, text?, textLength } where
 // status is 'live' | 'dead' | 'blocked' | 'error'. Never throws.
+//
+// Some publishers answer automated fetches with a bot challenge
+// (HTTP 202 with a script-only page, or 403/429). One retry with
+// browser-like headers clears the milder challenges; anything still
+// challenged is reported 'blocked' so the grade is an honest Silent
+// rather than a check against challenge-page text.
+const CHALLENGE_STATUSES = new Set([202, 403, 429]);
+const ATTEMPT_HEADERS = [
+  {
+    "user-agent": "AI-Sah/0.1 (+https://github.com/suhaimizainalshah/ai-sah)",
+    accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
+  },
+  {
+    "user-agent":
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 AI-Sah/0.1",
+    accept: "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8",
+    "accept-language": "en-GB,en;q=0.9",
+  },
+];
+
 export async function fetchSource(rawUrl, fetchImpl = fetch) {
   const checked = validateUrl(rawUrl);
   if (!checked.ok) {
     return { url: String(rawUrl), status: "error", error: checked.error, textLength: 0 };
   }
+  let lastChallenge = null;
+  for (let attempt = 0; attempt < ATTEMPT_HEADERS.length; attempt++) {
+    const result = await fetchOnce(checked, fetchImpl, ATTEMPT_HEADERS[attempt]);
+    if (result.challenge && attempt < ATTEMPT_HEADERS.length - 1) {
+      lastChallenge = result;
+      continue;
+    }
+    delete result.challenge;
+    return result;
+  }
+  delete lastChallenge.challenge;
+  return lastChallenge;
+}
+
+async function fetchOnce(checked, fetchImpl, headers) {
   let url = checked.url;
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -164,10 +199,7 @@ export async function fetchSource(rawUrl, fetchImpl = fetch) {
         method: "GET",
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: {
-          "user-agent": "AI-Sah/0.1 (+https://github.com/suhaimizainalshah/ai-sah)",
-          accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
-        },
+        headers,
       });
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         const loc = res.headers.get("location");
@@ -181,7 +213,10 @@ export async function fetchSource(rawUrl, fetchImpl = fetch) {
         url = next.url;
         continue;
       }
-      if (res.status === 401 || res.status === 403 || res.status === 429) {
+      if (CHALLENGE_STATUSES.has(res.status)) {
+        return { url: checked.url, finalUrl: url, status: "blocked", httpStatus: res.status, textLength: 0, challenge: true };
+      }
+      if (res.status === 401) {
         return { url: checked.url, finalUrl: url, status: "blocked", httpStatus: res.status, textLength: 0 };
       }
       if (res.status === 404 || res.status === 410) {

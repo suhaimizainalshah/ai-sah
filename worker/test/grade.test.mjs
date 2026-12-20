@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gradeClaim, scoreSource, longestSpanWords, extractNumbers } from "../src/grade.js";
-import { validateUrl, htmlToText } from "../src/fetch-source.js";
+import { validateUrl, htmlToText, fetchSource } from "../src/fetch-source.js";
 
 const EU_ACT_PAGE = `
   The EU AI Act entered into force on 1 August 2024. Most obligations for
@@ -252,4 +252,58 @@ test("htmlToText strips scripts and tags", () => {
   const out = htmlToText("<p>Hello <b>world</b></p><script>alert(1)</script>");
   assert.equal(out, "Hello world");
   assert.ok(!out.includes("alert"));
+});
+
+// --- fetch retry on bot challenges (0.1.4) ---
+
+function fakeResponse(status, body = "", type = "text/html") {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { get: (h) => (h.toLowerCase() === "content-type" ? type : null) },
+    body: {
+      getReader() {
+        let sent = false;
+        return {
+          async read() {
+            if (sent) return { done: true };
+            sent = true;
+            return { done: false, value: new TextEncoder().encode(body) };
+          },
+          async cancel() {},
+        };
+      },
+    },
+  };
+}
+
+test("fetch: 202 challenge retries once and can succeed", async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    return calls === 1
+      ? fakeResponse(202, "<html><body>challenge</body></html>")
+      : fakeResponse(200, "<html><body>The EU AI Act entered into force on 1 August 2024.</body></html>");
+  };
+  const r = await fetchSource("https://example.org/act", fetchImpl);
+  assert.equal(calls, 2);
+  assert.equal(r.status, "live");
+  assert.match(r.text, /entered into force/);
+});
+
+test("fetch: persistent 202 challenge reports blocked, never live", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return fakeResponse(202, "<html><body>challenge</body></html>"); };
+  const r = await fetchSource("https://example.org/act", fetchImpl);
+  assert.equal(calls, 2);
+  assert.equal(r.status, "blocked");
+  assert.equal(r.httpStatus, 202);
+});
+
+test("fetch: 404 does not retry", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return fakeResponse(404, ""); };
+  const r = await fetchSource("https://example.org/gone", fetchImpl);
+  assert.equal(calls, 1);
+  assert.equal(r.status, "dead");
 });
