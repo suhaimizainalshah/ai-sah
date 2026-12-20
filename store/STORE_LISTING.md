@@ -69,8 +69,8 @@ https://github.com/suhaimizainalshah/ai-sah/issues
 2. Select a sentence that contains a citation link, right-click, and choose "Grade selection with AI Sah" (or press Alt+Shift+V). The side panel opens and lists each claim with a grade chip.
 3. Alternatively click the AI Sah toolbar button, then "Grade this page's answer", to grade the page's main answer block.
 4. Click "Chain of evidence" on any claim to see the checks: source status, term coverage, longest verbatim match, figure matching, and the supporting excerpt.
-Sample text to paste into any page or document: "The EU AI Act entered into force on 1 August 2024 [https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=OJ:L_202401689]. AI tutors raise maths scores by 40 percent in primary schools." Expected: the first claim grades Verified (Sahih) with a live chain; the second, uncited claim grades Weak (Da'if).
-Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (GET /health returns {"ok":true}). No account or credentials are required. If a cited source is paywalled or bot-protected, the claim grades Unverifiable (Silent) by design.
+Sample text to paste into any page or document: "The EU AI Act entered into force on 1 August 2024 [https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai]. AI tutors raise maths scores by 40 percent in primary schools." Expected: the first claim grades Verified (Sahih) with a live chain; the second, uncited claim grades Weak (Da'if).
+Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (GET /health returns {"ok":true,"service":"ai-sah","version":"0.1.4"}). The popup shows a "Grading service: connected (v0.1.4)" status line when the service is reachable. No account or credentials are required. If a cited source is paywalled or bot-protected (EUR-Lex, for example, currently answers automated fetches with a bot challenge), the claim grades Unverifiable (Silent) by design: AI Sah retries once with browser-like headers, then says so instead of guessing.
 
 ## Store images (in this folder)
 - icon-128.png (128×128 store icon)
@@ -81,4 +81,4 @@ Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (G
 - promo-440x280.png (small promo tile)
 - marquee-1400x560.png (marquee promo tile)
 
-Screenshots are rendered from the real extension UI (panel.css + render.js) fed by output from the actual grading engine (worker/src/grade.js) on the bundled demo fixtures. No mock grades.
+Screenshots are captured from the real extension (popup and side panel) grading a live test page through the real Worker, so every grade shown is genuine grader output on live sources. No mock grades.

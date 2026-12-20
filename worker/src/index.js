@@ -13,7 +13,7 @@
 import { gradeClaim, scoreSource, GRADE_META } from "./grade.js";
 import { fetchSource } from "./fetch-source.js";
 
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 const MAX_CLAIMS = 12;
 const MAX_CLAIM_CHARS = 1200;
 const MAX_URLS_PER_CLAIM = 4;
