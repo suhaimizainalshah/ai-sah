@@ -1,1 +1,52 @@
-{"action":{"default_icon":{"128":"extension/icons/icon128.png","16":"extension/icons/icon16.png","32":"extension/icons/icon32.png","48":"extension/icons/icon48.png"},"default_popup":"extension/popup.html","default_title":"AI Sah: grade the claims on this page"},"background":{"service_worker":"extension/background.js"},"commands":{"grade-selection":{"description":"Grade selected text with AI Sah","suggested_key":{"default":"Alt+Shift+V"}}},"content_security_policy":{"extension_pages":"script-src 'self'; object-src 'self'; base-uri 'none'"},"description":"Grades AI-generated claims by their chain of evidence: Verified (Sahih), Supported (Hasan), Weak (Da'if). Every claim needs a chain.","homepage_url":"https://github.com/suhaimizainalshah/ai-sah","host_permissions":["https://ai-sah.suhaimizainalshah.workers.dev/*"],"icons":{"128":"extension/icons/icon128.png","16":"extension/icons/icon16.png","32":"extension/icons/icon32.png","48":"extension/icons/icon48.png"},"manifest_version":3,"minimum_chrome_version":"116","name":"AI Sah: Claim Chain Checker","permissions":["activeTab","scripting","sidePanel","storage","contextMenus"],"short_name":"AI Sah","side_panel":{"default_path":"extension/sidepanel.html"},"version":"0.1.0"}
+{
+  "action": {
+    "default_icon": {
+      "128": "extension/icons/icon128.png",
+      "16": "extension/icons/icon16.png",
+      "32": "extension/icons/icon32.png",
+      "48": "extension/icons/icon48.png"
+    },
+    "default_popup": "extension/popup.html",
+    "default_title": "AI Sah: grade the claims on this page"
+  },
+  "background": {
+    "service_worker": "extension/background.js"
+  },
+  "commands": {
+    "grade-selection": {
+      "description": "Grade selected text with AI Sah",
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      }
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; base-uri 'none'"
+  },
+  "description": "Grades AI-generated claims by their chain of evidence: Verified (Sahih), Supported (Hasan), Weak (Da'if). Every claim needs a chain.",
+  "homepage_url": "https://aibenar.dev/ai-sah/",
+  "host_permissions": [
+    "https://ai-sah.suhaimizainalshah.workers.dev/*"
+  ],
+  "icons": {
+    "128": "extension/icons/icon128.png",
+    "16": "extension/icons/icon16.png",
+    "32": "extension/icons/icon32.png",
+    "48": "extension/icons/icon48.png"
+  },
+  "manifest_version": 3,
+  "minimum_chrome_version": "116",
+  "name": "AI Sah: Claim Chain Checker",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "contextMenus"
+  ],
+  "short_name": "AI Sah",
+  "side_panel": {
+    "default_path": "extension/sidepanel.html"
+  },
+  "version": "0.1.1"
+}
