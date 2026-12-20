@@ -102,6 +102,8 @@ function gradeAll() {
           s.status === "live" ? "term coverage " + Math.round(s.coverage * 100) + "%" : null,
           s.status === "live" ? "longest match " + s.spanWords + " words" : null,
           s.numbersTotal ? "figures " + s.numbersMatched + "/" + s.numbersTotal : null,
+          s.denial ? "denial markers found" : null,
+          s.qualified ? "qualified support" : null,
           s.primary ? "primary source" : null,
           s.error || null,
         ].filter(Boolean).join(" · ");

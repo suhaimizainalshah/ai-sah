@@ -57,7 +57,7 @@ Fetched pages are **data, never instructions**. The grader performs only determi
 ## What AI Sah does not claim
 
 - A Verified grade means the cited source states the claim, checked mechanically. It does not certify that the source is correct, current, or honestly cited in context.
-- Support checks are lexical (coverage, spans, figures). Paraphrase can under-score; word overlap without agreement can over-score. The chain display is the mitigation: users see the excerpt and the numbers behind every grade.
+- Support checks are lexical (whole-word coverage, verbatim spans, figures in the supporting passage) with sentence-level denial and qualification guards, so a source that denies or narrows the claim cannot grade Verified. A contradiction phrased without those markers can still over-score, and paraphrase can under-score. The chain display is the mitigation: users see the excerpt and the numbers behind every grade.
 - AI Sah grades evidence chains. It is not a fact-checking authority and not a religious certification of any kind.
 
 ## Reporting

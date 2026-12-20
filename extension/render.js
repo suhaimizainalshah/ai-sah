@@ -42,6 +42,8 @@ function sourceMeta(s) {
     bits.push("term coverage " + Math.round((s.coverage || 0) * 100) + "%");
     bits.push("longest match " + (s.spanWords || 0) + " words");
     if (s.numbersTotal) bits.push("figures " + s.numbersMatched + "/" + s.numbersTotal);
+    if (s.denial) bits.push("denial markers found");
+    if (s.qualified) bits.push("qualified support");
   }
   if (s.primary) bits.push("primary source");
   if (s.error) bits.push(s.error);

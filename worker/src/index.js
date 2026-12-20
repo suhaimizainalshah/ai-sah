@@ -13,7 +13,7 @@
 import { gradeClaim, scoreSource, GRADE_META } from "./grade.js";
 import { fetchSource } from "./fetch-source.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.2";
 const MAX_CLAIMS = 12;
 const MAX_CLAIM_CHARS = 1200;
 const MAX_URLS_PER_CLAIM = 4;
@@ -138,6 +138,9 @@ async function handleGrade(request) {
         spanWords: s.spanWords,
         numbersMatched: s.numbersMatched,
         numbersTotal: s.numbersTotal,
+        sentenceNumbersMatched: s.sentenceNumbersMatched ?? 0,
+        denial: Boolean(s.denial),
+        qualified: Boolean(s.qualified),
         excerpt: s.excerpt,
         error: s.error,
       })),

@@ -103,6 +103,75 @@ test("silent: opinion is not graded", () => {
   assert.equal(r.grade, "silent");
 });
 
+test("daif: source denies the claim in the claim's own words", () => {
+  const claim = {
+    text: "The committee approved the new budget on Tuesday.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "Officials confirmed it is false that the committee approved the new budget on Tuesday. The vote was postponed indefinitely and no budget was approved this week at all.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "daif");
+  assert.match(r.reason, /deny or question/);
+});
+
+test("daif: source only questions the claim hypothetically", () => {
+  const claim = {
+    text: "The ministry will close all rural schools next year.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "Campaigners asked whether the ministry will close all rural schools next year. The ministry replied that it will not close rural schools and the suggestion is hypothetical, with no closure programme planned or funded in any region.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "daif");
+});
+
+test("hasan: source supports only a narrower version (some, not all)", () => {
+  const claim = {
+    text: "All high-risk AI systems must register with the authority.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "Some high-risk AI systems must register with the authority, namely those used in hiring. Other high-risk AI systems are exempt from registration under the current rules and guidance published this year for providers.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "hasan");
+  assert.match(r.reason, /narrower or qualified/);
+});
+
+test("daif: substring look-alikes do not count as term coverage", () => {
+  const claim = {
+    text: "The act will ban fine art sales.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "This action will define banking rules for party officials. The article describes a separate banking framework in considerable detail for readers who want background on financial regulation and market practice in general terms today.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "daif");
+});
+
+test("hasan: figures elsewhere on the page do not verify the claim", () => {
+  const claim = {
+    text: "The programme reached 500 schools in 2024.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "The programme reached schools across the region. In a separate table about budgets, the number 500 appears as a page count, and 2024 appears in the footer copyright line for the website publisher and its archive of older reports and documents.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "hasan");
+  assert.match(r.reason, /not in the passage/);
+});
+
+test("sahih: negated claim stated near-verbatim by a primary source", () => {
+  const claim = {
+    text: "Providers must not place prohibited AI systems on the market.",
+    citedUrls: ["https://eur-lex.europa.eu/legal-content/EN/TXT/"],
+  };
+  const text =
+    "Providers must not place prohibited AI systems on the market. This prohibition applies from 2 February 2025 under the regulation for all providers operating in the Union market today.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "sahih");
+});
+
 test("span and number helpers behave", () => {
   assert.ok(longestSpanWords("the quick brown fox jumps", "a quick brown fox jumps over") >= 4);
   assert.deepEqual(extractNumbers("fines of 35 million, 7% of turnover, 2026"), ["35", "7", "2026"]);

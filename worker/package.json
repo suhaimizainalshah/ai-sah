@@ -1,1 +1,1 @@
-{"description":"AI Sah grading Worker: deterministic chain-of-evidence checks for AI-generated claims.","name":"ai-sah-worker","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","test":"node --test test/grade.test.mjs"},"type":"module","version":"0.1.0"}
+{"description":"AI Sah grading Worker: deterministic chain-of-evidence checks for AI-generated claims.","name":"ai-sah-worker","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","test":"node --test test/grade.test.mjs"},"type":"module","version":"0.1.2"}
