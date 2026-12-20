@@ -28,22 +28,24 @@
     var text = sel ? sel.toString().trim() : "";
     if (!text || text.length < 25) return null;
     var urls = [];
+    var root = null;
     try {
       var range = sel.getRangeAt(0);
       var frag = range.cloneContents();
       var holder = document.createElement("div");
       holder.appendChild(frag);
       urls = linksIn(holder);
+      root = holder;
       if (urls.length === 0) {
         // Widen to the nearest block container: citations often sit just
         // after the selected sentence.
         var node = range.commonAncestorContainer;
         var el = node.nodeType === 1 ? node : node.parentElement;
         var block = el && el.closest("p, li, div, article, section");
-        if (block) urls = linksIn(block);
+        if (block) { urls = linksIn(block); root = block; }
       }
     } catch (e) { /* selection without a range: text only */ }
-    return { text: text, urls: urls, source: "selection" };
+    return { text: text, urls: urls, root: root, source: "selection" };
   }
 
   function mainBlockPayload() {
@@ -62,23 +64,64 @@
     if (!best) {
       var bodyText = (document.body && document.body.innerText) || "";
       if (bodyText.trim().length < 200) return null;
-      return { text: bodyText.slice(0, 20000), urls: linksIn(document.body).slice(0, 20), source: "page" };
+      return { text: bodyText.slice(0, 20000), urls: linksIn(document.body).slice(0, 20), root: document.body, source: "page" };
     }
     return {
       text: (best.innerText || "").slice(0, 20000),
       urls: linksIn(best).slice(0, 20),
+      root: best,
       source: "main-block",
     };
   }
 
-  function buildClaims(payload) {
-    // Pair every extracted claim with the region's citation links. The
-    // Worker checks each claim against its cited sources; uncited claims
-    // are graded Weak, which is the honest answer for a bare assertion.
-    var claims = window.AISahClaims.extractClaims(payload.text, null);
-    return claims.map(function (c) {
-      return { text: c.text, citedUrls: payload.urls.slice(0, 4) };
+  // Map citation markers ("[1]", "[2]") to their reference URLs. Handles
+  // reference lists ("[1] <a>…</a>") and inline marker links ("<a>[1]</a>").
+  function markerMap(root) {
+    var map = {};
+    if (!root || !root.querySelectorAll) return map;
+    root.querySelectorAll("a[href]").forEach(function (a) {
+      var u;
+      try { u = new URL(a.href); } catch (e) { return; }
+      if (u.protocol !== "http:" && u.protocol !== "https:") return;
+      var url = u.toString();
+      var own = (a.textContent || "").trim().match(/^\[(\d+)\]$/);
+      if (own) { map[own[1]] = url; return; }
+      var parent = a.parentElement;
+      if (!parent) return;
+      var parentText = parent.textContent || "";
+      var linkText = (a.textContent || "").trim();
+      var idx = linkText ? parentText.indexOf(linkText) : -1;
+      var before = idx >= 0 ? parentText.slice(0, idx) : parentText;
+      var m = before.match(/\[(\d+)\][^\[\]]*$/);
+      if (m) map[m[1]] = url;
     });
+    return map;
+  }
+
+  function buildClaims(payload) {
+    // Pair each claim with the sources it actually cites. When the
+    // answer uses [n] markers, a claim's chain is the references its
+    // markers point to, and an unmarked claim stays uncited (graded
+    // Weak, the honest answer for a bare assertion). Without markers
+    // (inline-link chat UIs), fall back to the region's links.
+    var map = markerMap(payload.root);
+    if (Object.keys(map).length === 0) {
+      return window.AISahClaims.extractClaims(payload.text, null).map(function (c) {
+        return { text: c.text, citedUrls: payload.urls.slice(0, 4) };
+      });
+    }
+    var sentences = window.AISahClaims.splitSentences(payload.text);
+    var bySentence = {};
+    sentences.forEach(function (s, i) {
+      var urls = [];
+      var re = /\[(\d+)\]/g;
+      var m;
+      while ((m = re.exec(s)) !== null) {
+        if (map[m[1]] && urls.indexOf(map[m[1]]) < 0) urls.push(map[m[1]]);
+      }
+      bySentence[i] = urls.slice(0, 4);
+    });
+    return window.AISahClaims.extractClaims(payload.text, bySentence);
   }
 
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {

@@ -82,16 +82,22 @@ The extension talks to the grading Worker at `https://ai-sah.suhaimizainalshah.w
 
 ## Deploy the Worker
 
+The extension cannot grade until the Worker is deployed; before that the popup says the grading service is unreachable. Deploy is three steps:
+
 ```bash
 cd worker
-npm test            # 12 grading + SSRF tests
+npm test                  # 22 grading + SSRF tests
+npx wrangler login        # once, opens the browser to authorise
 npx wrangler deploy
 ```
 
+Then verify: `curl https://ai-sah.suhaimizainalshah.workers.dev/health` should return `{"ok":true,"service":"ai-sah","version":"0.1.3"}`. The `workers.dev` subdomain comes from the `name = "ai-sah"` in `worker/wrangler.toml`, which is also the extension's default Worker URL and its only host permission, so no configuration changes are needed.
+
 The Worker is stateless with no bindings, so it runs on Workers Free. Two operational notes:
 
-- **Rate limiting:** the Worker carries a per-isolate courtesy limiter. Put a Cloudflare WAF rate-limiting rule on the `/grade` path as the hard limit (same pattern as the Naik and Benar Tanya Workers).
+- **Rate limiting:** the Worker carries a per-isolate courtesy limiter (30-request burst, 0.5/s refill per IP), which is the hard limit while it serves from `workers.dev` — WAF rate-limiting rules attach to zones you control, and `workers.dev` is not one. For a zone-level hard limit, add a custom domain: in `worker/wrangler.toml` add a route with `custom_domain = true` for `ai-sah.aibenar.dev`, point the extension at it (`DEFAULT_WORKER_URL` in `extension/background.js` plus the matching `host_permissions` entry in `manifest.json`), redeploy, then add a WAF rate-limiting rule on the `/grade` path (for example 30 requests per minute per IP, block 60 seconds), the same pattern as the Naik and Benar Tanya Workers.
 - **CORS:** `/grade` answers browser calls only from the extension origins and aibenar.dev. Non-browser clients are bounded by the rate limit.
+- **Troubleshooting:** "Grading service not found (404)" means the Worker is not deployed at the configured URL (or the `workerUrl` setting points elsewhere). Run the health check above; if it fails, redeploy.
 
 API:
 

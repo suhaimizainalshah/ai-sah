@@ -172,6 +172,57 @@ test("sahih: negated claim stated near-verbatim by a primary source", () => {
   assert.equal(r.grade, "sahih");
 });
 
+test("daif: citation marker is not a claim figure (social-scoring regression)", () => {
+  // Suhaimi's 20 Dec 2026 test paragraph: the claim cites a UK AI Safety
+  // Institute page that never mentions social scoring. The "[2]" marker
+  // must not count as the figure 2, and one generic term ("government")
+  // plus a stray number is not partial support.
+  const claim = {
+    text: "The Act bans social scoring by governments [2].",
+    citedUrls: ["https://www.gov.uk/government/publications/ai-safety-institute-overview"],
+  };
+  const text =
+    "From: Department for Science, Innovation and Technology and AI Safety Institute. Published 2 November 2023. The Institute works with government partners on AI safety research, evaluations and policy advice for ministers and officials across departments.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "daif");
+});
+
+test("sahih: modal word trailing a directly stated claim does not cap it", () => {
+  // Long merged page sentences (headings run into body text) often carry
+  // a modal word far behind the matched proposition. It does not narrow
+  // a claim the source states directly with all figures in the passage.
+  const claim = {
+    text: "The EU AI Act entered into force on 1 August 2024, with obligations applying in stages through 2027 [1].",
+    citedUrls: ["https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"],
+  };
+  const text =
+    "Application timeline The AI Act entered into force on 1 August 2024 and became applicable on 2 August 2026, with some exceptions: prohibited practices apply from 2 February 2025, general-purpose model obligations apply from 2 August 2025, and most high-risk obligations will enter into application on 2 August 2027, when further guidance may follow for providers.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "sahih");
+});
+
+test("hasan: modal word governing the proposition still caps", () => {
+  const claim = {
+    text: "The ministry will close rural schools next year.",
+    citedUrls: ["https://example.com/news"],
+  };
+  const text =
+    "The ministry may close rural schools next year, officials said, while stressing that no final decision has been taken and consultations with local councils and parents are still under way across the region this autumn.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "hasan");
+});
+
+test("hasan: universal claim overstating Article 50 duties is capped", () => {
+  const claim = {
+    text: "Under Article 50, every AI system in Europe must label all of its outputs as AI-generated from 2 August 2026 [1].",
+    citedUrls: ["https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"],
+  };
+  const text =
+    "Transparency obligations: providers of certain AI systems must ensure outputs are marked in a machine-readable format, and deployers of emotion recognition systems must inform exposed persons. These transparency duties apply from 2 August 2026 under Article 50 of the Act for the systems in scope.";
+  const r = gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]);
+  assert.equal(r.grade, "hasan");
+});
+
 test("span and number helpers behave", () => {
   assert.ok(longestSpanWords("the quick brown fox jumps", "a quick brown fox jumps over") >= 4);
   assert.deepEqual(extractNumbers("fines of 35 million, 7% of turnover, 2026"), ["35", "7", "2026"]);
