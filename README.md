@@ -1,5 +1,13 @@
 <img src="assets/logo.svg" alt="AI Sah logo" width="80" height="80">
 
+**The logo, explained.** The tile is a blue gradient, deep navy to azure:
+the depth of verification, and the cool counterpart to AI Asli's warm
+gradient. Two interlocking chain links in gold-to-orange are the isnad,
+the chain of transmission every claim must carry. Where the links
+overlap, the inverted space is cut as a tick in tile blue: validity is
+literally formed by the chain. No chain, no tick. The small gold star
+marks the verified claim, echoing the gold star on aibenar.dev.
+
 # AI Sah: Every claim needs a chain
 
 *Sah*, pronounced *sah*, Malay for valid. AI Sah grades the claims inside AI-generated answers by their chain of evidence: does the cited source exist, does it open, and does it actually say what the answer claims it says?

@@ -1,11 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AI Sah">
-  <rect width="128" height="128" rx="28" fill="#1B5E4F"/>
-  <circle cx="64" cy="64" r="34" fill="none" stroke="#F7F8F6" stroke-width="7"/>
-  <g stroke="#F7F8F6" stroke-width="7" stroke-linecap="round">
-    <path d="M64 16v11M64 101v11M16 64h11M101 64h11"/>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08204E"/>
+      <stop offset="0.5" stop-color="#104E96"/>
+      <stop offset="1" stop-color="#1C7CC4"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F5C542"/>
+      <stop offset="1" stop-color="#E87E22"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="29" fill="url(#tile)"/>
+  <!-- two interlocking chain links: the isnad, the chain of evidence -->
+  <g fill="none" stroke="url(#gold)" stroke-width="11">
+    <rect x="28" y="45" width="44" height="66" rx="22" transform="rotate(-32 50 78)"/>
+    <rect x="58" y="19" width="44" height="66" rx="22" transform="rotate(-32 80 52)"/>
   </g>
-  <path d="M45 83 L64 64 L83 45" fill="none" stroke="#C9A227" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="45" cy="83" r="7.5" fill="#C9A227"/>
-  <circle cx="64" cy="64" r="7.5" fill="#C9A227"/>
-  <circle cx="83" cy="45" r="7.5" fill="#C9A227"/>
+  <!-- inverted space: the tick is cut in tile blue where the links overlap.
+       Validity is formed by the chain: no chain, no tick. -->
+  <path d="M52 66 L62 77 L82 50" fill="none" stroke="#0D428A" stroke-width="10.5"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- gold star: the verified claim -->
+  <path d="M99 22.5 L101.1 27.9 L106.5 30 L101.1 32.1 L99 37.5 L96.9 32.1 L91.5 30 L96.9 27.9 Z"
+        fill="#FAD65C"/>
 </svg>
