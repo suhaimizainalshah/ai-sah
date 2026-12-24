@@ -12,15 +12,52 @@
   if (window.__aiSahInjected) return;
   window.__aiSahInjected = true;
 
+  // The web address a link cites, or null. A link to a footnote on this
+  // same page ("#ref-1") is followed to the source that footnote names.
+  function citedUrl(a) {
+    var u;
+    try { u = new URL(a.href); } catch (e) { return null; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.href.split("#")[0] !== location.href.split("#")[0]) return u.toString();
+    if (u.hash.length < 2) return null;
+    var id;
+    try { id = decodeURIComponent(u.hash.slice(1)); } catch (e) { return null; }
+    var note = document.getElementById(id);
+    if (!note || (note.textContent || "").length > 1500) return null;
+    var links = note.querySelectorAll("a[href]");
+    for (var i = 0; i < links.length; i++) {
+      if (/^https?:/.test(links[i].href) && links[i].href.split("#")[0] !== location.href.split("#")[0]) return links[i].href;
+    }
+    return null;
+  }
+
   function linksIn(root) {
     var urls = [];
     root.querySelectorAll("a[href]").forEach(function (a) {
-      try {
-        var u = new URL(a.href);
-        if (u.protocol === "http:" || u.protocol === "https:") urls.push(u.toString());
-      } catch (e) { /* ignore malformed hrefs */ }
+      var url = citedUrl(a);
+      if (url) urls.push(url);
     });
     return [...new Set(urls)];
+  }
+
+  var BLOCKS = "p, li, td, th, dd, blockquote, figcaption, h1, h2, h3, h4, h5, h6";
+
+  // Each text block that holds links, with the text before every link, so
+  // AISahClaims.linksForSentence can tell which sentence a link sits in.
+  function linkBlocks(root) {
+    var blocks = new Map();
+    root.querySelectorAll("a[href]").forEach(function (a) {
+      var url = citedUrl(a);
+      if (!url) return;
+      var el = a.closest(BLOCKS) || a.parentElement || root;
+      if (!root.contains(el)) el = root;
+      if (!blocks.has(el)) blocks.set(el, { text: el.textContent || "", links: [] });
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      range.setEndBefore(a);
+      blocks.get(el).links.push({ before: range.toString(), label: a.textContent || "", url: url });
+    });
+    return [...blocks.values()];
   }
 
   function selectionPayload() {
@@ -80,10 +117,8 @@
     var map = {};
     if (!root || !root.querySelectorAll) return map;
     root.querySelectorAll("a[href]").forEach(function (a) {
-      var u;
-      try { u = new URL(a.href); } catch (e) { return; }
-      if (u.protocol !== "http:" && u.protocol !== "https:") return;
-      var url = u.toString();
+      var url = citedUrl(a);
+      if (!url) return;
       var own = (a.textContent || "").trim().match(/^\[(\d+)\]$/);
       if (own) { map[own[1]] = url; return; }
       var parent = a.parentElement;
@@ -103,10 +138,17 @@
     // answer uses [n] markers, a claim's chain is the references its
     // markers point to, and an unmarked claim stays uncited (graded
     // Weak, the honest answer for a bare assertion). Without markers
-    // (inline-link chat UIs), fall back to the region's links.
+    // (inline-link chat UIs), use the links inside or just after each
+    // sentence. Only when no sentence has a link of its own (a bare list
+    // of sources at the end) does every claim get the region's links.
     var map = markerMap(payload.root);
     if (Object.keys(map).length === 0) {
-      return window.AISahClaims.extractClaims(payload.text, null).map(function (c) {
+      var blocks = payload.root ? linkBlocks(payload.root) : [];
+      var paired = window.AISahClaims.extractClaims(payload.text, null).map(function (c) {
+        return { text: c.text, citedUrls: window.AISahClaims.linksForSentence(c.text, blocks) };
+      });
+      if (paired.some(function (c) { return c.citedUrls.length > 0; })) return paired;
+      return paired.map(function (c) {
         return { text: c.text, citedUrls: payload.urls.slice(0, 4) };
       });
     }

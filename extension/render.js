@@ -42,6 +42,8 @@ function sourceMeta(s) {
     bits.push("term coverage " + Math.round((s.coverage || 0) * 100) + "%");
     bits.push("longest match " + (s.spanWords || 0) + " words");
     if (s.numbersTotal) bits.push("figures " + s.numbersMatched + "/" + s.numbersTotal);
+    if (s.opposite) bits.push(`says "${s.opposite.sourceWord}", claim says "${s.opposite.claimWord}"`);
+    if (s.polarityMismatch) bits.push("claim is negative, passage is not");
     if (s.denial) bits.push("denial markers found");
     if (s.qualified) bits.push("qualified support");
   }
@@ -89,6 +91,35 @@ function renderSummary(results) {
   return box;
 }
 
+// Plain-text report for the clipboard. Kept free of page markup.
+function reportText(result) {
+  const lines = ["AI Sah report", "Page: " + (result.pageTitle || "") + (result.pageUrl ? " " + result.pageUrl : ""), "Copied: " + new Date().toISOString().slice(0, 10), ""];
+  (result.results || []).forEach((r, i) => {
+    lines.push(`${i + 1}. ${GRADE_LABELS[r.grade] || r.grade}: ${r.claim}`, "   Why: " + r.reason);
+    (r.chain || []).forEach((s) => {
+      lines.push(`   Source: ${s.finalUrl || s.url} (${sourceMeta(s)})`);
+      if (s.excerpt) lines.push("   Passage: " + s.excerpt);
+    });
+    lines.push("");
+  });
+  lines.push("A grade describes the cited passage, checked by word and figure matching. It is not proof that a claim is true.");
+  return lines.join("\n");
+}
+
+function copyButton(result) {
+  const btn = el("button", "ghost", "Copy report");
+  btn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(reportText(result));
+      btn.textContent = "Copied";
+    } catch {
+      btn.textContent = "Copy failed";
+    }
+    setTimeout(() => { btn.textContent = "Copy report"; }, 2000);
+  });
+  return btn;
+}
+
 function renderResults(container, result, onRetry) {
   container.replaceChildren();
   if (!result) {
@@ -119,4 +150,5 @@ function renderResults(container, result, onRetry) {
   }
   container.appendChild(renderSummary(result.results || []));
   (result.results || []).forEach((r) => container.appendChild(renderClaim(r)));
+  if ((result.results || []).length) container.appendChild(copyButton(result));
 }

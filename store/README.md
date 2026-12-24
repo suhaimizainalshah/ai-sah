@@ -5,9 +5,9 @@ folder, so the store submission always matches the code in this repo.
 
 ## What to upload
 
-Upload **`ai-sah-0.1.4-store.zip`** (built from this repo at version
-0.1.4; the zip contains `manifest.json` and `extension/` only). Never
-upload an older zip: 0.1.1–0.1.3 predate grader, side-panel and
+Upload **`ai-sah-0.1.5-store.zip`** (built from this repo at version
+0.1.5; the zip contains `manifest.json` and `extension/` only). Never
+upload an older zip: 0.1.1 to 0.1.4 predate grader, side-panel and
 fetch-retry fixes. The manifest version in the zip, in `manifest.json`, and the
 Worker's `/health` version must all agree before submitting.
 

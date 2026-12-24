@@ -69,7 +69,7 @@ answer text ──► claim extraction ──► cited sources ──► guarded
    - **Weak (Da'if):** no citation, dead link (404/410), coverage below 40%, or a cited source that denies or questions the claim.
    - **Unverifiable (Silent):** every source blocked (401/403/429), too little readable text, or the sentence is not a factual claim.
 
-Thresholds live in `worker/src/grade.js` (`THRESHOLDS`) and are covered by tests in `worker/test/`, including adversarial fixtures: a source denying the claim in the claim's own words, a hypothetical framing, "some, not all" narrowing, substring look-alikes, and figures that appear elsewhere on the page. Known limits, stated plainly: support is measured lexically at sentence level, so a heavily paraphrased support can under-score, and a contradiction expressed without denial or qualification markers can still over-score. The chain display exists so you can spot both; a Verified grade means the cited passage states the claim and passes these guards, checked mechanically.
+Thresholds live in `worker/src/grade.js` (`THRESHOLDS`) and are covered by tests in `worker/test/`, including adversarial fixtures: a source denying the claim in the claim's own words, a hypothetical framing, "some, not all" narrowing, substring look-alikes, and figures that appear elsewhere on the page. Known limits, stated plainly: support is measured lexically at sentence level, so a heavily paraphrased support can under-score, and a contradiction in words outside the built-in lists can still over-score. Since 0.1.5 the grader also catches opposite directions (rose or fell, approved or rejected) and a negative claim set against a positive passage. Those checks know English and Malay or Indonesian only, so claims recognised as other languages stop at Supported. AI Sah does not translate, and it cannot read PDFs, or scripts written without spaces such as Thai and Chinese. It says so rather than grading them Weak. The chain display exists so you can spot both; a Verified grade means the cited passage states the claim and passes these guards, checked mechanically.
 
 ## Install the extension (unpacked)
 
@@ -86,12 +86,12 @@ The extension cannot grade until the Worker is deployed; before that the popup s
 
 ```bash
 cd worker
-npm test                  # 22 grading + SSRF tests
+npm test                  # 41 grading, pairing and SSRF tests
 npx wrangler login        # once, opens the browser to authorise
 npx wrangler deploy
 ```
 
-Then verify: `curl https://ai-sah.suhaimizainalshah.workers.dev/health` should return `{"ok":true,"service":"ai-sah","version":"0.1.3"}`. The `workers.dev` subdomain comes from the `name = "ai-sah"` in `worker/wrangler.toml`, which is also the extension's default Worker URL and its only host permission, so no configuration changes are needed.
+Then verify: `curl https://ai-sah.suhaimizainalshah.workers.dev/health` should return `{"ok":true,"service":"ai-sah","version":"0.1.5"}`. The `workers.dev` subdomain comes from the `name = "ai-sah"` in `worker/wrangler.toml`, which is also the extension's default Worker URL and its only host permission, so no configuration changes are needed.
 
 The Worker is stateless with no bindings, so it runs on Workers Free. Two operational notes:
 
@@ -114,6 +114,7 @@ Response: per claim, the grade, a one-line reason, and the chain (per source: st
 - Claim text leaves the browser only to the grading Worker, is checked inside that request, and is discarded. Nothing is stored; claim content is never logged.
 - The extension reads a page only on your gesture (click, menu, shortcut). It never runs on page load.
 - The last result is kept in `chrome.storage.session` (memory only) so the side panel can render it. Settings (Worker URL) live in `chrome.storage.local`.
+- **Copy report** puts the grades and sources on your clipboard, only when you click it.
 - No analytics, no accounts, no third-party requests from the extension.
 
 ## Security
@@ -142,7 +143,7 @@ SECURITY.md            threat model and hardening notes
 
 ## Roadmap
 
-- **v0.2:** per-claim citation pairing from inline markers, deeper contradiction checks (figure-context mismatch), Firefox build.
+- **v0.2:** deeper contradiction checks (figure-context mismatch), Firefox build. Per-claim citation pairing arrived in 0.1.5: each sentence gets the links inside it or directly after it, and footnote links on the same page are followed to the source they name.
 - **v0.3:** optional AI-assist phrasing of reasons, default off, allowed only when every sentence derives from fetched sources (deterministic template otherwise).
 - **Later:** source-finding for uncited claims (search, then grade what is found, labelled as found-not-cited), C2PA-aware grading for media claims, store listings.
 

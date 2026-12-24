@@ -17,7 +17,7 @@ Controls in `worker/src/fetch-source.js`:
 
 - Scheme allowlist: `http` and `https` only. URLs with embedded credentials refused. Non-default ports refused.
 - Hostname blocklist: `localhost`, `*.local`, `*.internal`, `metadata.google.internal`, single-label hosts.
-- IP-literal checks: IPv4 private, loopback, link-local (including 169.254.169.254), CGNAT, documentation and multicast ranges refused; IPv6 loopback, link-local, unique-local and v4-mapped private addresses refused.
+- IP-literal checks: IPv4 private, loopback, link-local (including 169.254.169.254), CGNAT, documentation and multicast ranges refused; only global unicast IPv6 is accepted, so loopback, link-local, unique-local and v4-mapped addresses are refused in every spelling, as are 6to4, Teredo and documentation ranges. Trailing dots are removed before the hostname check.
 - Redirects followed manually (max 3); every hop re-validated with the same rules, so a public URL cannot bounce the fetcher inward.
 - Response handling: 6-second timeout, streamed body capped at 512 KB, text-like content types only.
 

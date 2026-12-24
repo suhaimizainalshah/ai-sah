@@ -13,7 +13,7 @@
 import { gradeClaim, scoreSource, GRADE_META } from "./grade.js";
 import { fetchSource } from "./fetch-source.js";
 
-const VERSION = "0.1.4";
+const VERSION = "0.1.5";
 const MAX_CLAIMS = 12;
 const MAX_CLAIM_CHARS = 1200;
 const MAX_URLS_PER_CLAIM = 4;
@@ -119,7 +119,7 @@ async function handleGrade(request) {
     const fetched = await Promise.all(urls.map((u) => fetchSource(u)));
     const scored = fetched.map((f) => {
       const s = scoreSource(claim.text, f);
-      return { ...s, finalUrl: f.finalUrl, httpStatus: f.httpStatus, error: f.error, textLength: f.textLength };
+      return { ...s, finalUrl: f.finalUrl, httpStatus: f.httpStatus, error: f.error, unreadable: f.unreadable, textLength: f.textLength };
     });
     const graded = gradeClaim({ text: claim.text, citedUrls: urls }, scored);
     results.push({
@@ -141,6 +141,8 @@ async function handleGrade(request) {
         sentenceNumbersMatched: s.sentenceNumbersMatched ?? 0,
         denial: Boolean(s.denial),
         qualified: Boolean(s.qualified),
+        opposite: s.opposite ?? null,
+        polarityMismatch: Boolean(s.polarityMismatch),
         excerpt: s.excerpt,
         error: s.error,
       })),

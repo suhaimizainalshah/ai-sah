@@ -225,7 +225,7 @@ test("hasan: universal claim overstating Article 50 duties is capped", () => {
 
 test("span and number helpers behave", () => {
   assert.ok(longestSpanWords("the quick brown fox jumps", "a quick brown fox jumps over") >= 4);
-  assert.deepEqual(extractNumbers("fines of 35 million, 7% of turnover, 2026"), ["35", "7", "2026"]);
+  assert.deepEqual(extractNumbers("fines of 35 million, 7% of turnover, 2026"), ["35000000", "7", "2026"]);
 });
 
 test("SSRF guard refuses private and metadata targets", () => {
@@ -306,4 +306,127 @@ test("fetch: 404 does not retry", async () => {
   const r = await fetchSource("https://example.org/gone", fetchImpl);
   assert.equal(calls, 1);
   assert.equal(r.status, "dead");
+});
+
+// --- meaning, figures, scripts and pairing (0.1.5) ---
+const FILL = " The office publishes a summary of its work every month for residents and staff. The next summary is due in the spring and will be placed on the same page.";
+function gradeText(claimText, page, url = "https://www.example.org/news") {
+  const claim = { text: claimText, citedUrls: [url] };
+  return gradeClaim(claim, [scored(claimText, url, page + FILL)]);
+}
+
+test("opposite direction is never support", () => {
+  const r = gradeText("Unemployment in Freedonia rose to 3 percent in 2025.", "Unemployment in Freedonia fell to 3 percent in 2025.");
+  assert.equal(r.grade, "daif");
+  assert.match(r.reason, /"fell".*"rose"/);
+  assert.equal(gradeText("The council approved the harbour plan in March 2025.", "The council rejected the harbour plan in March 2025.").grade, "daif");
+});
+
+test("same direction in the same words still verifies", () => {
+  assert.equal(gradeText("Unemployment in Freedonia rose to 3 percent in 2025.", "Unemployment in Freedonia rose to 3% in 2025.").grade, "sahih");
+});
+
+test("a passage using both directions caps at Supported", () => {
+  const r = gradeText("Exports from Freedonia rose 4 percent in 2025.", "In 2025 Freedonia saw imports rise 4 percent while exports from the ports fell.");
+  assert.notEqual(r.grade, "sahih");
+});
+
+test("negative claim against an affirmative source is Weak", () => {
+  const r = gradeText("The council did not approve the harbour plan in March 2025.", "The council approved the harbour plan in March 2025.");
+  assert.equal(r.grade, "daif");
+});
+
+test("negative claim against the same negative source verifies, contractions included", () => {
+  const page = "The council didn't approve the harbour plan in March 2025.";
+  assert.equal(gradeText("The council did not approve the harbour plan in March 2025.", page).grade, "sahih");
+  assert.equal(gradeText("The council approved the harbour plan in March 2025.", page).grade, "daif");
+});
+
+test("figures: thousands separators, scales and percent forms", () => {
+  assert.deepEqual(extractNumbers("1,250,000 people"), ["1250000"]);
+  assert.deepEqual(extractNumbers("€35m"), extractNumbers("35 million euro"));
+  assert.notDeepEqual(extractNumbers("35 million"), extractNumbers("35 billion"));
+  assert.notEqual(gradeText("The ministry trained 1,250 teachers in Jakarta schools.", "The ministry trained 250 teachers in 1 Jakarta schools.").grade, "sahih");
+  assert.equal(gradeText("The ministry trained 1,250 teachers in Jakarta schools.", "The ministry trained 1250 teachers in Jakarta schools.").grade, "sahih");
+});
+
+test("accented and Arabic words stay whole", () => {
+  assert.ok(longestSpanWords("Bộ Giáo dục công bố", "Bộ Giáo dục công bố kế hoạch") === 5);
+  assert.ok(longestSpanWords("وزارة التعليم في قطر", "أعلنت وزارة التعليم في قطر") === 4);
+});
+
+test("languages without contradiction checks cap at Supported", () => {
+  const s = "Le ministère de la Justice a publié le décret sur les données et la sécurité en 2025.";
+  const r = gradeText(s, s + " " + s);
+  assert.equal(r.grade, "hasan");
+  assert.match(r.reason, /English and Malay/);
+});
+
+test("Malay denial is caught", () => {
+  const r = gradeText("Kerajaan akan melarang penggunaan telefon di sekolah pada tahun 2026.", "Kerajaan tidak akan melarang penggunaan telefon di sekolah pada tahun 2026.");
+  assert.equal(r.grade, "daif");
+});
+
+test("source in another language, or unspaced script, is Unverifiable", () => {
+  const malay = "Kementerian itu telah membuka pusat latihan yang baharu untuk guru di Johor dan pelajar dari luar bandar. ".repeat(4);
+  const claim = { text: "The ministry of education opened the first training centre for teachers in the north.", citedUrls: ["https://www.example.org/a"] };
+  assert.equal(gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], malay)]).grade, "silent");
+  assert.equal(gradeText("กระทรวงศึกษาธิการประกาศแผนใหม่ในปี 2568", "กระทรวงศึกษาธิการประกาศแผนใหม่").grade, "silent");
+});
+
+test("page blocks are not read as one sentence", () => {
+  const html = "<ul><li>Harbour plan</li><li>March 2025</li></ul><h2>Council news</h2><p>Residents approved of the new benches.</p><p>" + FILL + "</p>";
+  const text = htmlToText(html);
+  const claim = { text: "The council approved the harbour plan in March 2025.", citedUrls: ["https://www.example.org/a"] };
+  assert.notEqual(gradeClaim(claim, [scored(claim.text, claim.citedUrls[0], text)]).grade, "sahih");
+  assert.equal(htmlToText("<p>It&#8217;s &euro;5</p>"), "It’s €5");
+});
+
+test("SSRF guard refuses wrapped IPv4 and trailing-dot hosts", () => {
+  for (const u of ["http://[::ffff:127.0.0.1]/", "http://[::ffff:a9fe:a9fe]/", "http://localhost./", "http://metadata.google.internal./", "http://[64:ff9b::7f00:1]/", "http://[2002:7f00:1::]/", "http://[::1]/", "http://[fd00::1]/", "http://a.localhost/"]) {
+    assert.equal(validateUrl(u).ok, false, u);
+  }
+  assert.equal(validateUrl("https://[2606:4700:4700::1111]/").ok, true);
+  assert.equal(validateUrl("https://www.example.org./a").ok, true);
+});
+
+test("a PDF is reported as a PDF, not as a paywall", async () => {
+  const url = "https://www.example.org/report.pdf";
+  const f = await fetchSource(url, async () => new Response("%PDF-1.7", { status: 200, headers: { "content-type": "application/pdf" } }));
+  assert.equal(f.unreadable, "a PDF file");
+  const claim = { text: "The council approved the harbour plan in March 2025.", citedUrls: [url] };
+  const r = gradeClaim(claim, [{ ...scoreSource(claim.text, f), unreadable: f.unreadable, textLength: 0 }]);
+  assert.equal(r.grade, "silent");
+  assert.match(r.reason, /PDF/);
+});
+
+await import("../../extension/claims.js");
+const { splitSentences, linksForSentence } = globalThis.AISahClaims;
+
+test("a marker after the full stop stays with its sentence", () => {
+  const s = splitSentences("The council approved the harbour plan. [1] The mayor opened the new library in May. [2]");
+  assert.equal(s.length, 2);
+  assert.match(s[0], /\[1\]/);
+  assert.match(s[1], /\[2\]/);
+});
+
+test("each sentence gets its own links only", () => {
+  const a = "The council approved the harbour plan. ";
+  const b = " The mayor opened the new library in May. City News reported a budget gap of 4 percent.";
+  const text = a + "Reuters" + b;
+  const blocks = [{ text, links: [
+    { before: a, label: "Reuters", url: "https://r.example/1" },
+    { before: text.slice(0, text.indexOf("City News")), label: "City News", url: "https://c.example/2" },
+  ] }];
+  const [s1, s2, s3] = splitSentences(text);
+  assert.deepEqual(linksForSentence(s1, blocks), ["https://r.example/1"]);
+  assert.deepEqual(linksForSentence(s2, blocks), []);
+  assert.deepEqual(linksForSentence(s3, blocks), ["https://c.example/2"]);
+});
+
+test("site copies match the shipped grader and claim extractor", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const read = (p) => readFile(new URL("../../" + p, import.meta.url), "utf8");
+  assert.equal(await read("site/grade.js"), await read("worker/src/grade.js"));
+  assert.equal(await read("site/claims.js"), await read("extension/claims.js"));
 });
