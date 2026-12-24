@@ -73,12 +73,43 @@ const PRIMARY_HOSTS = new Set([
   "www.who.int", "www.un.org", "www.oecd.org", "www.worldbank.org",
 ]);
 
+const SCALE_WORDS = { k: "thousand", m: "million", mn: "million", mil: "million", bn: "billion", b: "billion", tn: "trillion" };
+const SCALE_VALUES = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 };
+
+// Each sentence is read by several checks in a row, so scoreSource() keeps
+// the last few results while it runs. It drops them before it returns: claim
+// text must not outlive the request.
+let recent = null;
 export function normaliseText(s) {
-  return String(s ?? "")
+  const raw = String(s ?? "");
+  if (!recent) return normalise(raw);
+  const hit = recent.get(raw);
+  if (hit !== undefined) return hit;
+  const out = normalise(raw);
+  if (recent.size >= 32) recent.clear();
+  recent.set(raw, out);
+  return out;
+}
+
+function normalise(raw) {
+  return raw
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[^a-z0-9%. ]+/g, " ")
+    // "didn't" and "did not" must read the same to the denial guards.
+    .replace(/\bcan't\b/g, "cannot")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/n't\b/g, " not")
+    // "1,250,000" is one figure, not three.
+    .replace(/(\d),(?=\d{3}(?!\d))/g, "$1")
+    // "€35m", "RM2bn" and "35 million" are the same figure. A bare "m" or
+    // "k" is left alone without a currency sign: it may mean metres.
+    .replace(/((?:[$€£¥₹]|\brm|\brp|\busd|\beur|\bgbp|\bsgd)\s?\d+(?:\.\d+)?)\s?(k|m|b)\b/g, (_, n, u) => `${n} ${SCALE_WORDS[u]}`)
+    .replace(/(\d)\s?(mn|mil|bn|tn)\b/g, (_, n, u) => `${n} ${SCALE_WORDS[u]}`)
+    .replace(/\b(rm|rp|usd|eur|gbp|sgd)(?=\d)/g, "$1 ")
+    .replace(/(\d)\s?(?:%|per cent\b)/g, "$1 percent")
+    .replace(/[^\p{L}\p{M}\p{N}%. ]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -107,8 +138,45 @@ export function keyTerms(claimText) {
 }
 
 export function extractNumbers(text) {
-  const found = normaliseText(text).match(/\d[\d,]*(?:\.\d+)?%?/g) ?? [];
-  return [...new Set(found.map((n) => n.replace(/,/g, "").replace(/%$/, "")))];
+  // The scale word is part of the figure: 35 million is not 35 billion.
+  const found = normaliseText(text).matchAll(/(\d+(?:\.\d+)?)(?: (thousand|million|billion|trillion)\b)?/g);
+  return [...new Set([...found].map(([, n, scale]) =>
+    scale ? String(Number((Number(n) * SCALE_VALUES[scale]).toPrecision(12))) : n))];
+}
+
+// --- Language and script honesty -------------------------------------------
+// Word matching needs spaces between words, and the contradiction guards
+// know English and Malay/Indonesian only. These helpers let the grader say
+// so instead of guessing.
+const LANGUAGE_WORDS = {
+  en: "the of and to in is was for that with are were has have by from",
+  ms: "yang dan di dengan untuk pada ini itu dari daripada tidak akan oleh dalam telah kepada ialah adalah",
+  fr: "le la les des et est une dans pour que qui sur avec du au sont",
+  es: "el la los las y es una en para que por con del se como son",
+  de: "der die das und ist ein eine nicht mit für von den dem auf wurde sind",
+  vi: "của và là các một những được trong cho với không này đã có",
+};
+const LANGUAGE_SETS = Object.fromEntries(Object.entries(LANGUAGE_WORDS).map(([k, v]) => [k, new Set(v.split(" "))]));
+const SCRIPTS = [["ar", /\p{Script=Arabic}/gu], ["ru", /\p{Script=Cyrillic}/gu], ["hi", /\p{Script=Devanagari}/gu], ["ta", /\p{Script=Tamil}/gu], ["ko", /\p{Script=Hangul}/gu]];
+const UNSEGMENTED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu;
+
+export function isUnsegmented(text) {
+  const t = String(text ?? "");
+  return (t.match(UNSEGMENTED) ?? []).length > (t.match(/\p{L}/gu) ?? []).length / 2;
+}
+
+// Returns a language code only when the text gives clear evidence, else null.
+export function guessLanguage(text) {
+  const t = String(text ?? "").slice(0, 6000);
+  const letters = (t.match(/\p{L}/gu) ?? []).length;
+  if (!letters) return null;
+  if (isUnsegmented(t)) return "unsegmented";
+  for (const [code, re] of SCRIPTS) if ((t.match(re) ?? []).length > letters / 2) return code;
+  const words = normaliseText(t).split(" ");
+  const ranked = Object.entries(LANGUAGE_SETS)
+    .map(([code, set]) => [code, words.filter((w) => set.has(w)).length])
+    .sort((a, b) => b[1] - a[1]);
+  return ranked[0][1] >= 2 && ranked[0][1] >= ranked[1][1] * 1.5 ? ranked[0][0] : null;
 }
 
 // --- Word-boundary term matching -------------------------------------------
@@ -162,6 +230,9 @@ const DENIAL_PHRASES = [
   "are not", "was not", "were not", "cannot", "never", "no longer",
   "postponed", "hypothetical", "asked whether", "no evidence",
   "not planned", "no plans", "incorrect", "no ban", "nothing takes effect",
+  "did not", "has not", "have not", "had not", "must not", "may not",
+  "should not", "not allowed", "not required",
+  "tidak", "bukan", "belum", "palsu", "menafikan", "dinafikan", "membantah",
 ];
 const PARTIAL_MARKERS = [
   "some", "only", "most", "many", "certain", "exempt", "except",
@@ -172,6 +243,69 @@ const MODAL_MARKERS = [
   "plans to", "planned", "expected to", "likely",
 ];
 
+// Outright rejections of a statement. These still count against a claim
+// that is itself negative.
+const STRONG_DENIALS = new Set([
+  "false", "denies", "denied", "deny", "debunked", "refuted", "myth",
+  "not true", "incorrect", "hypothetical", "asked whether",
+  "palsu", "menafikan", "dinafikan", "membantah",
+]);
+
+// --- Opposite-meaning guards -----------------------------------------------
+// "Fell to 3 percent" shares almost every word with "rose to 3 percent".
+// When the claim uses one side of a pair and the supporting passage uses
+// only the other, the passage is evidence against the claim.
+const OPPOSITES = [
+  ["rose rise rises risen rising increase increases increased increasing grew grows grow grown growing climbed climbs gained jumped surged soared higher raised naik meningkat bertambah",
+    "fell fall falls fallen falling decrease decreases decreased decreasing decline declines declined declining dropped drops shrank shrunk lower lowered reduced plunged slumped turun menurun merosot berkurang"],
+  ["approve approves approved passed adopted endorsed accepted ratified meluluskan diluluskan menyetujui disetujui",
+    "reject rejects rejected vetoed refused dismissed menolak ditolak"],
+  ["allow allows allowed permit permits permitted membenarkan dibenarkan mengizinkan",
+    "ban bans banned prohibit prohibits prohibited forbids forbidden outlawed mengharamkan diharamkan melarang dilarang"],
+  ["legal legalised legalized", "illegal outlawed"],
+  ["won wins win menang", "lost loses lose kalah"],
+  ["above exceeds exceeded more melebihi", "below fewer less kurang"],
+  ["mandatory compulsory obligatory wajib", "voluntary optional sukarela"],
+  ["supports supported backed menyokong mendukung", "opposes opposed menentang"],
+  ["guilty convicted", "acquitted innocent cleared"],
+  ["profit profits untung", "loss losses rugi"],
+].map((pair) => pair.map((side) => new Set(side.split(" "))));
+
+function plainWords(text) {
+  return normaliseText(text).split(" ").map((w) => w.replace(/\.$/, "")).filter(Boolean);
+}
+
+// Returns { claimWord, sourceWord, mixed } or null. mixed means the passage
+// uses both sides, so words alone cannot say which one the claim matches.
+export function oppositeMeaning(claimText, sentence) {
+  const claim = plainWords(claimText);
+  const source = plainWords(sentence);
+  let mixed = null;
+  for (const [a, b] of OPPOSITES) {
+    for (const [mine, other] of [[a, b], [b, a]]) {
+      const claimWord = claim.find((w) => mine.has(w));
+      if (!claimWord || claim.some((w) => other.has(w))) continue;
+      const sourceWord = source.find((w) => other.has(w));
+      if (!sourceWord) continue;
+      if (!source.some((w) => mine.has(w))) return { claimWord, sourceWord, mixed: false };
+      const span = spanInfoInSentence(claimText, sentence);
+      const run = plainWords(sentence).slice(span.start, span.end + 1);
+      if (span.spanWords < THRESHOLDS.directSpanWords || !run.includes(claimWord)) {
+        mixed = { claimWord, sourceWord, mixed: true };
+      }
+    }
+  }
+  return mixed;
+}
+
+const NEGATION = /(?<![\p{L}\p{N}])(not|never|no|none|nor|neither|cannot|without|tidak|bukan|belum|tanpa)(?![\p{L}\p{N}])/u;
+const NOT_NEGATION = /\b(not only|not just|no (?:later|earlier|more|less|fewer) than|no\.? \d+)\b/g;
+const IMPLIED_NEGATION = /\b(reject\w*|refus\w*|den(?:y|ies|ied)|fail(?:s|ed)?|lack\w*|absent|veto\w*|declin\w*|ban|bans|banned|prohibit\w*|forb\w+|unable|menolak|gagal|dilarang|melarang)\b/;
+
+export function isNegated(text) {
+  return NEGATION.test(normaliseText(text).replace(NOT_NEGATION, " "));
+}
+
 function hasPhrase(paddedNorm, phrase) {
   return paddedNorm.includes(" " + phrase + " ") || paddedNorm.includes(" " + phrase + ".");
 }
@@ -179,7 +313,8 @@ function hasPhrase(paddedNorm, phrase) {
 export function splitSentences(text) {
   return String(text ?? "")
     .replace(/\s+/g, " ")
-    .split(/(?<=[.!?])\s+/)
+    // "¶" is the paragraph mark htmlToText() leaves between blocks.
+    .split(/(?<=[.!?؟।])\s+|\s*¶\s*/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }
@@ -297,6 +432,15 @@ export function isRegulatoryClaim(claimText) {
 // Score one fetched source against one claim.
 // source: { url, status: 'live'|'dead'|'blocked'|'error', text?: string }
 export function scoreSource(claimText, source) {
+  recent = new Map();
+  try {
+    return scoreText(claimText, source);
+  } finally {
+    recent = null;
+  }
+}
+
+function scoreText(claimText, source) {
   const base = {
     url: source.url,
     status: source.status,
@@ -311,10 +455,14 @@ export function scoreSource(claimText, source) {
     denial: false,
     denialPhrase: null,
     qualified: false,
+    opposite: null,
+    polarityMismatch: false,
+    language: null,
     excerpt: null,
   };
   if (source.status !== "live" || !source.text) return base;
   const text = source.text;
+  base.language = guessLanguage(text);
   const gradingText = stripCitationMarkers(claimText);
   const terms = keyTerms(gradingText);
   const tokens = tokenSet(text);
@@ -374,6 +522,18 @@ export function scoreSource(claimText, source) {
         (modalIdx >= 0 && modalIdx <= spanInfo.end));
     base.qualified =
       (cf.universal && flagsBest.partial) || (cf.assertive && modalCaps);
+    base.opposite = oppositeMeaning(gradingText, best.sentence);
+    const claimNegated = isNegated(gradingText);
+    base.polarityMismatch =
+      claimNegated && !isNegated(best.sentence) &&
+      !IMPLIED_NEGATION.test(normaliseText(best.sentence));
+    // Claim and passage are both negative, but not word for word: that is
+    // partial support, not a denial of the claim.
+    if (claimNegated && base.denial && !STRONG_DENIALS.has(base.denialPhrase) && base.spanShare < 0.6) {
+      base.denial = false;
+      base.denialPhrase = null;
+      base.qualified = true;
+    }
     if (best.matched > 0) {
       const s = best.sentence.replace(/\s+/g, " ").trim();
       base.excerpt = s.length > 220 ? s.slice(0, 220).trim() + "…" : s;
@@ -395,7 +555,7 @@ export function findExcerpt(claimText, sourceText, windowChars = 220) {
   }
   if (bestIdx < 0) return null;
   const start = Math.max(0, bestIdx - 60);
-  const slice = sourceText.slice(start, start + windowChars).replace(/\s+/g, " ").trim();
+  const slice = sourceText.slice(start, start + windowChars).replace(/¶/g, " ").replace(/\s+/g, " ").trim();
   return (start > 0 ? "…" : "") + slice + "…";
 }
 
@@ -406,6 +566,15 @@ export function findExcerpt(claimText, sourceText, windowChars = 220) {
 export function gradeClaim(claim, sources) {
   const text = stripCitationMarkers(String(claim?.text ?? ""));
   const chain = sources.map((s) => ({ ...s }));
+
+  if (isUnsegmented(text)) {
+    return {
+      grade: "silent",
+      label: "Unverifiable",
+      reason: "This claim is in a script written without spaces between words. AI Sah cannot match it word by word, so it does not guess.",
+      chain,
+    };
+  }
 
   if (!looksCheckable(text)) {
     return {
@@ -431,6 +600,15 @@ export function gradeClaim(claim, sources) {
   const dead = chain.filter((s) => s.status === "dead");
 
   if (live.length === 0) {
+    const unreadable = blocked.filter((s) => s.unreadable);
+    if (unreadable.length > 0 && dead.length === 0) {
+      return {
+        grade: "silent",
+        label: "Unverifiable",
+        reason: `The cited source opened, but it is ${unreadable[0].unreadable}. AI Sah only reads web pages and plain text, so open it and check it yourself.`,
+        chain,
+      };
+    }
     if (blocked.length > 0 && dead.length === 0) {
       return {
         grade: "silent",
@@ -465,13 +643,15 @@ export function gradeClaim(claim, sources) {
     s.numbersTotal === 0 || (s.sentenceNumbersMatched ?? 0) === s.numbersTotal;
   // A denial marker does not cap a claim that is itself negated when the
   // source states that same negation near-verbatim ("must not" claims).
-  const denialCaps = (s) => s.denial && !(cf.negated && s.spanShare >= 0.6);
+  const contradicts = (s) => (s.opposite && !s.opposite.mixed) || s.polarityMismatch;
+  const denialCaps = (s) => contradicts(s) || (s.denial && !(cf.negated && s.spanShare >= 0.6));
 
   const direct = usable.filter(
     (s) =>
       numbersOk(s) &&
       !denialCaps(s) &&
       !s.qualified &&
+      !s.opposite?.mixed &&
       ((s.spanWords >= THRESHOLDS.directSpanWords &&
         s.spanShare >= THRESHOLDS.directSpanShare &&
         s.coverage >= THRESHOLDS.spanMinCoverage) ||
@@ -480,9 +660,12 @@ export function gradeClaim(claim, sources) {
         s.coverage >= THRESHOLDS.directCoverage)
   );
   const directPrimary = direct.filter((s) => s.primary);
+  const claimLanguage = guessLanguage(text);
+  const guardsApply = claimLanguage === null || claimLanguage === "en" || claimLanguage === "ms";
 
   if (
     direct.length > 0 &&
+    guardsApply &&
     (!regulatory ||
       directPrimary.length > 0 ||
       direct.some((s) => s.spanShare >= THRESHOLDS.verbatimSpanShare))
@@ -515,6 +698,17 @@ export function gradeClaim(claim, sources) {
     (s) => denialCaps(s) && (s.coverage >= THRESHOLDS.partialCoverage || s.spanWords >= THRESHOLDS.directSpanWords)
   );
   if (denying.length > 0 && direct.length === 0 && !partial.some((s) => !denialCaps(s))) {
+    const c = denying.find(contradicts);
+    if (c) {
+      return {
+        grade: "daif",
+        label: "Weak",
+        reason: c.opposite && !c.opposite.mixed
+          ? `The closest passage says "${c.opposite.sourceWord}" where the claim says "${c.opposite.claimWord}". It appears to contradict the claim. Read the excerpt.`
+          : "The claim says something did not happen or is not so, but the closest passage does not say that. Read the excerpt before trusting the claim.",
+        chain,
+      };
+    }
     return {
       grade: "daif",
       label: "Weak",
@@ -525,8 +719,12 @@ export function gradeClaim(claim, sources) {
 
   if (partial.length > 0 || direct.length > 0) {
     const s = (direct[0] ?? partial[0]);
-    const why = regulatory && direct.length > 0 && directPrimary.length === 0
+    const why = direct.length > 0 && !guardsApply
+      ? "The source uses the claim's words, but AI Sah can only check for contradictions in English and Malay or Indonesian. Read the excerpt."
+      : regulatory && direct.length > 0 && directPrimary.length === 0
       ? "Support found, but a regulatory claim needs a primary source for Verified."
+      : s.opposite?.mixed
+        ? `The closest passage uses both "${s.opposite.claimWord}" and "${s.opposite.sourceWord}", so word matching cannot tell which one the claim describes. Read the excerpt.`
       : s.qualified
         ? "Source supports a narrower or qualified version of this claim, not the claim as stated."
         : !numbersOk(s) && s.numbersMatched === s.numbersTotal && s.numbersTotal > 0
@@ -535,6 +733,16 @@ export function gradeClaim(claim, sources) {
             ? `Source is relevant but ${s.numbersTotal - (s.sentenceNumbersMatched ?? 0)} figure(s) in the claim were not found in the supporting passage.`
             : `Source is relevant (${(s.coverage * 100).toFixed(0)}% term coverage) but does not state the claim directly.`;
     return { grade: "hasan", label: "Supported", reason: why, chain };
+  }
+
+  const otherLanguage = usable.every((s) => s.language && claimLanguage && s.language !== claimLanguage);
+  if (otherLanguage) {
+    return {
+      grade: "silent",
+      label: "Unverifiable",
+      reason: "The cited source is in a different language from the claim. AI Sah does not translate, so it does not guess.",
+      chain,
+    };
   }
 
   return {

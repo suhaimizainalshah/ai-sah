@@ -66,13 +66,14 @@ function isPrivateIpv4(ip) {
   );
 }
 
+// Only global unicast addresses (2000::/3) are public web hosts. Everything
+// outside it is refused, which covers loopback, link-local, unique-local
+// and IPv4-mapped forms such as [::ffff:7f00:1]. Ranges inside it that wrap
+// an IPv4 address or are reserved for documentation are refused too.
 function isPrivateIpv6(host) {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "");
-  if (h === "::1" || h === "::") return true;
-  if (/^fe[89ab]/.test(h)) return true; // link-local fe80::/10
-  if (/^f[cd]/.test(h)) return true; // unique-local fc00::/7
-  if (h.startsWith("::ffff:")) return isPrivateIpv4(h.slice(7)); // v4-mapped
-  return false;
+  if (!/^[23][0-9a-f]{3}:/.test(h)) return true;
+  return /^(2002:|2001:(?:db8|0)?:)/.test(h);
 }
 
 export function validateUrl(raw) {
@@ -91,8 +92,8 @@ export function validateUrl(raw) {
   if (u.port && u.port !== "80" && u.port !== "443") {
     return { ok: false, error: "only default web ports are checked" };
   }
-  const host = u.hostname.toLowerCase();
-  if (!host || BLOCKED_HOSTNAMES.has(host) || host.endsWith(".local") || host.endsWith(".internal")) {
+  const host = u.hostname.toLowerCase().replace(/\.+$/, ""); // "localhost." is localhost
+  if (!host || BLOCKED_HOSTNAMES.has(host) || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
     return { ok: false, error: "host is not a public web address" };
   }
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
@@ -118,6 +119,9 @@ export function htmlToText(html) {
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
+    // Mark block ends so a heading, a menu and a paragraph are not read as
+    // one sentence. splitSentences() in grade.js breaks on this mark.
+    .replace(/<\/(?:p|li|h[1-6]|tr|div|section|article|header|footer|nav|title|blockquote|dd|dt|figcaption)\s*>/gi, " ¶ ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -125,16 +129,43 @@ export function htmlToText(html) {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (_, n) => {
+      const code = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
+      return code > 31 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : " ";
+    })
+    .replace(/&(rsquo|lsquo|rdquo|ldquo|ndash|mdash|euro|pound);/gi, (_, n) => NAMED_ENTITIES[n.toLowerCase()])
     .replace(/\s+/g, " ")
+    .replace(/(?:¶ ?){2,}/g, "¶ ")
+    .replace(/^¶ ?| ?¶ ?$/g, "")
     .trim();
 }
 
-async function readCapped(response) {
+const NAMED_ENTITIES = { rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", euro: "€", pound: "£" };
+
+function describeType(type, url) {
+  const path = new URL(url).pathname.toLowerCase();
+  if (type.includes("pdf") || path.endsWith(".pdf")) return "a PDF file";
+  if (/word|officedocument|excel|powerpoint|opendocument/.test(type)) return "an office document";
+  if (type.startsWith("image/")) return "an image";
+  if (/^(video|audio)\//.test(type)) return "a video or audio file";
+  return "not a readable web page";
+}
+
+function decoderFor(type) {
+  const charset = type.match(/charset=["']?([\w-]+)/)?.[1];
+  try {
+    return new TextDecoder(charset || "utf-8", { fatal: false });
+  } catch {
+    return new TextDecoder("utf-8", { fatal: false });
+  }
+}
+
+async function readCapped(response, type) {
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks = [];
   let total = 0;
-  const decoder = new TextDecoder("utf-8", { fatal: false });
+  const decoder = decoderFor(type);
   let text = "";
   for (;;) {
     const { done, value } = await reader.read();
@@ -227,9 +258,9 @@ async function fetchOnce(checked, fetchImpl, headers) {
       }
       const type = (res.headers.get("content-type") || "").toLowerCase();
       if (!/(text\/|application\/xhtml|application\/json)/.test(type)) {
-        return { url: checked.url, finalUrl: url, status: "blocked", error: "non-text content", textLength: 0 };
+        return { url: checked.url, finalUrl: url, status: "blocked", error: "file type AI Sah cannot read", unreadable: describeType(type, url), textLength: 0 };
       }
-      const body = await readCapped(res);
+      const body = await readCapped(res, type);
       const text = type.includes("text/plain") ? body.replace(/\s+/g, " ").trim() : htmlToText(body);
       return { url: checked.url, finalUrl: url, status: "live", httpStatus: res.status, text, textLength: text.length };
     }

@@ -22,7 +22,7 @@ THE FOUR GRADES
 • Verified (Sahih): a live source states the claim directly, figures matched in the supporting passage. Regulatory claims need a primary source (official gazette, regulator, government) or a near-verbatim quotation.
 • Supported (Hasan): a live, relevant source backs the claim partly or indirectly.
 • Weak (Da'if): the chain is broken. No source cited, the link is dead, or the source opens but does not contain the claim. An uncited assertion is Weak by definition.
-• Unverifiable (Silent): the check could not be run (paywall, bot protection, too little readable text, or opinion rather than fact). AI Sah says so instead of guessing.
+• Unverifiable (Silent): the check could not be run (paywall, bot protection, a PDF, a source in another language, too little readable text, or opinion rather than fact). AI Sah says so instead of guessing.
 
 THE METHOD
 For over a thousand years, scholars graded transmitted reports by their isnad, the chain of narrators carrying a report back to its source: sahih (sound), hasan (good), da'if (weak). The grade was never about whether the report sounded plausible. It was about whether the chain held. AI Sah borrows that discipline for machine text. It is an evidence method, not a religious ruling, and it makes no claim beyond what the sources support. Sah, pronounced sah, is Malay for valid.
@@ -70,7 +70,7 @@ https://github.com/suhaimizainalshah/ai-sah/issues
 3. Alternatively click the AI Sah toolbar button, then "Grade this page's answer", to grade the page's main answer block.
 4. Click "Chain of evidence" on any claim to see the checks: source status, term coverage, longest verbatim match, figure matching, and the supporting excerpt.
 Sample text to paste into any page or document: "The EU AI Act entered into force on 1 August 2024 [https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai]. AI tutors raise maths scores by 40 percent in primary schools." Expected: the first claim grades Verified (Sahih) with a live chain; the second, uncited claim grades Weak (Da'if).
-Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (GET /health returns {"ok":true,"service":"ai-sah","version":"0.1.4"}). The popup shows a "Grading service: connected (v0.1.4)" status line when the service is reachable. No account or credentials are required. If a cited source is paywalled or bot-protected (EUR-Lex, for example, currently answers automated fetches with a bot challenge), the claim grades Unverifiable (Silent) by design: AI Sah retries once with browser-like headers, then says so instead of guessing.
+Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (GET /health returns {"ok":true,"service":"ai-sah","version":"0.1.5"}). The popup shows a "Grading service: connected (v0.1.4)" status line when the service is reachable. No account or credentials are required. If a cited source is paywalled or bot-protected (EUR-Lex, for example, currently answers automated fetches with a bot challenge), the claim grades Unverifiable (Silent) by design: AI Sah retries once with browser-like headers, then says so instead of guessing.
 
 ## Store images (in this folder)
 - icon-128.png (128×128 store icon)
