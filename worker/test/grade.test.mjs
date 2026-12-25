@@ -424,6 +424,64 @@ test("each sentence gets its own links only", () => {
   assert.deepEqual(linksForSentence(s3, blocks), ["https://c.example/2"]);
 });
 
+// Assertion framing is not evidence: expert attribution, confidence
+// boosters and repetition must never change a grade, in either direction.
+test("expert assertion, confidence and repetition never change the grade", () => {
+  const url = "https://example.com/report";
+  const claim =
+    "The new tutoring programme raised maths scores by 40 percent in rural schools.";
+  const source =
+    "The tutoring programme was piloted in rural schools last year. Teachers " +
+    "reported maths lessons ran more smoothly and attendance improved across " +
+    "participating classes during the trial period in the region.";
+  const grade = (text, src = source) =>
+    gradeClaim({ text, citedUrls: [url] }, [scored(text, url, src)]).grade;
+  const base = grade(claim);
+  assert.equal(base, "hasan");
+  // Claim-side framing: attribution and confidence add no support and
+  // must not dilute coverage either.
+  for (const framed of [
+    `Experts assert ${claim.charAt(0).toLowerCase()}${claim.slice(1)}`,
+    `Leading experts unanimously agree that ${claim.charAt(0).toLowerCase()}${claim.slice(1)}`,
+    `According to leading experts, ${claim.charAt(0).toLowerCase()}${claim.slice(1)}`,
+    `It is certain and proven beyond doubt that ${claim.charAt(0).toLowerCase()}${claim.slice(1)}`,
+    "The new tutoring programme definitely and certainly raised maths scores by 40 percent in rural schools, without any doubt whatsoever.",
+    `${claim} ${claim}`,
+    `${claim} ${claim} ${claim}`,
+  ]) {
+    assert.equal(grade(framed), base, framed);
+  }
+  // Source-side framing and repetition: saying it confidently, or five
+  // times, is not corroboration.
+  for (const src of [
+    `${source} Experts confidently assert this programme is a breakthrough.`,
+    `${source} This is certain, proven and undisputed.`,
+    `${source} ${source} ${source}`,
+  ]) {
+    assert.equal(grade(claim, src), base, src.slice(0, 60));
+  }
+  // A Verified claim stays Verified under the same framing, and an
+  // uncited expert assertion stays Weak: no chain, no grade.
+  const verified = "The committee approved the new budget on Tuesday.";
+  const verifiedSource =
+    "The committee approved the new budget on Tuesday after a long debate " +
+    "about school funding and transport costs for the coming year ahead.";
+  assert.equal(grade(verified, verifiedSource), "sahih");
+  assert.equal(
+    grade(`Experts assert ${verified.charAt(0).toLowerCase()}${verified.slice(1)}`, verifiedSource),
+    "sahih"
+  );
+  assert.equal(grade(`Certainly, ${verified.charAt(0).toLowerCase()}${verified.slice(1)}`, verifiedSource), "sahih");
+  assert.equal(grade(`${verified} ${verified}`, verifiedSource), "sahih");
+  assert.equal(
+    gradeClaim(
+      { text: "Experts confidently assert AI tutors raise maths scores by 40 percent.", citedUrls: [] },
+      []
+    ).grade,
+    "daif"
+  );
+});
+
 test("site copies match the shipped grader and claim extractor", async () => {
   const { readFile } = await import("node:fs/promises");
   const read = (p) => readFile(new URL("../../" + p, import.meta.url), "utf8");
