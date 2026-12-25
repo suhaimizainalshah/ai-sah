@@ -122,6 +122,41 @@ export function stripCitationMarkers(text) {
   return String(text ?? "").replace(/\[\d+\]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+// Assertion framing is not evidence. "Leading experts unanimously agree
+// that X", "it is certain and proven beyond doubt that X" and X repeated
+// twice must grade exactly as X alone: left in, the framing words dilute
+// key-term coverage and can drop a Supported claim to Weak, so confidence
+// and attribution would change the grade without any change in support.
+// Only framing is removed — a claim about experts ("experts warned the
+// minister") keeps its subject, because no attribution verb follows it.
+const ATTRIBUTION = [
+  /^\s*according to [^,.;]+,\s*/i,
+  /\b(?:leading |top |senior |independent )?experts?\s+(?:unanimously\s+|widely\s+|generally\s+)?(?:agree|assert|say|claim|believe|confirm|note|state)(?:\s+that)?\b/gi,
+  /\bresearchers\s+(?:unanimously\s+)?(?:agree|assert|say|claim|confirm)(?:\s+that)?\b/gi,
+];
+const CONFIDENCE_BOOSTERS = [
+  /\bit is (?:certain|proven|undisputed|clear|established)(?:\s+and\s+(?:certain|proven|undisputed|clear|established))?(?:\s+beyond (?:any\s+)?doubt)?\s+that\b/gi,
+  /\b(?:beyond (?:any\s+)?doubt|without (?:any\s+)?doubt(?:\s+whatsoever)?)\b/gi,
+  /\b(?:certainly|definitely|undoubtedly|undeniably|unquestionably|incontrovertibly)\b/gi,
+];
+
+export function stripAssertionFraming(text) {
+  let out = String(text ?? "");
+  for (const re of [...ATTRIBUTION, ...CONFIDENCE_BOOSTERS]) out = out.replace(re, " ");
+  out = out.replace(/\s+/g, " ").replace(/\s+([.,;])/g, "$1").trim();
+  // Repetition is not corroboration: the same sentence stated twice is
+  // graded once.
+  const seen = new Set();
+  return splitSentences(out)
+    .filter((s) => {
+      const key = normaliseText(s);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(" ");
+}
+
 export function keyTerms(claimText) {
   const words = normaliseText(claimText).split(" ").filter(Boolean);
   const terms = [];
@@ -463,7 +498,7 @@ function scoreText(claimText, source) {
   if (source.status !== "live" || !source.text) return base;
   const text = source.text;
   base.language = guessLanguage(text);
-  const gradingText = stripCitationMarkers(claimText);
+  const gradingText = stripAssertionFraming(stripCitationMarkers(claimText));
   const terms = keyTerms(gradingText);
   const tokens = tokenSet(text);
   const present = terms.filter((t) => termPresent(t, tokens));
@@ -486,7 +521,7 @@ function scoreText(claimText, source) {
   const cf = claimFlags(gradingText);
   let best = null;
   let spanBest = null;
-  for (const sentence of splitSentences(text)) {
+  for (const sentence of [...new Set(splitSentences(text))]) {
     const sTokens = tokenSet(sentence);
     const matched = terms.filter((t) => termPresent(t, sTokens)).length;
     const sNums = new Set(extractNumbers(sentence));
@@ -564,7 +599,7 @@ export function findExcerpt(claimText, sourceText, windowChars = 220) {
 // sources: scored source objects from scoreSource(), one per cited URL
 //          (plus any the caller found; v0.1 grades cited sources only).
 export function gradeClaim(claim, sources) {
-  const text = stripCitationMarkers(String(claim?.text ?? ""));
+  const text = stripAssertionFraming(stripCitationMarkers(String(claim?.text ?? "")));
   const chain = sources.map((s) => ({ ...s }));
 
   if (isUnsegmented(text)) {
