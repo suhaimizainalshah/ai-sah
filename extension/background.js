@@ -1,6 +1,6 @@
 // AI Sah — background service worker.
 //
-// Flow: user gesture (popup button, context menu, shortcut) -> inject
+// Flow: user gesture (popup button, context menu, shortcut, address bar) -> inject
 // claims.js + content.js into the active tab -> collect claims -> POST to
 // the grading Worker -> store the result for the side panel -> open panel.
 //
@@ -10,6 +10,7 @@
 // so the side panel can render it. Settings live in chrome.storage.local.
 // No analytics, no third-party requests.
 "use strict";
+importScripts("omnibox.js");
 
 const DEFAULT_WORKER_URL = "https://ai-sah.suhaimizainalshah.workers.dev";
 const RESULT_KEY = "aiSahLastResult";
@@ -137,6 +138,78 @@ async function openPanelAndGrade(tab) {
     });
   }
 }
+
+
+async function gradeOmniboxClaim(tab, input) {
+  const claim = globalThis.AISahOmnibox.parseOmniboxInput(input);
+  if (!claim.text || claim.text.split(/\s+/).length < 4) {
+    throw new Error("Type a fuller claim after “sah”, ideally with a cited source URL. Example: sah The EU AI Act entered into force on 1 August 2024 https://…");
+  }
+  const graded = await gradeClaims([claim]);
+  const result = {
+    gradedAt: new Date().toISOString(),
+    pageUrl: tab?.url || "",
+    pageTitle: "Address-bar claim",
+    source: "omnibox",
+    results: graded.results,
+    meta: graded.meta,
+  };
+  await chrome.storage.session.set({ [RESULT_KEY]: result });
+  return result;
+}
+
+async function openPanelAndGradeOmnibox(tab, input) {
+  const openPromise = tab?.id
+    ? chrome.sidePanel.open({ tabId: tab.id }).then(() => null, (err) => err)
+    : Promise.resolve(null);
+  await chrome.storage.session.set({
+    [RESULT_KEY]: { status: "grading", pageTitle: "Address-bar claim", pageUrl: tab?.url || "" },
+  });
+  try {
+    const result = await gradeOmniboxClaim(tab, input);
+    const openErr = await openPromise;
+    if (openErr) {
+      result.panelError = "The side panel could not open automatically. Use the side panel button in the Chrome toolbar to see this grade.";
+      await chrome.storage.session.set({ [RESULT_KEY]: result });
+    }
+  } catch (err) {
+    await chrome.storage.session.set({
+      [RESULT_KEY]: { status: "error", error: String(err?.message || err), serviceDown: Boolean(err?.serviceDown) },
+    });
+  }
+}
+
+chrome.omnibox.setDefaultSuggestion({
+  description: "AI Sah: type a claim plus a cited URL, then press Enter. No citation means it cannot be Verified.",
+});
+
+chrome.omnibox.onInputChanged.addListener((input, suggest) => {
+  const claim = globalThis.AISahOmnibox.parseOmniboxInput(input);
+  const esc = globalThis.AISahOmnibox.escapeSuggestion;
+  const suggestions = [];
+  if (claim.text) {
+    suggestions.push({
+      content: input,
+      description: claim.citedUrls.length
+        ? `Grade with AI Sah: ${esc(claim.text)} (${claim.citedUrls.length} cited source${claim.citedUrls.length === 1 ? "" : "s"})`
+        : `Grade with AI Sah: ${esc(claim.text)} — add a source URL for a stronger chain`,
+    });
+  }
+  suggestions.push({
+    content: "The EU AI Act entered into force on 1 August 2024 https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+    description: "Example: claim + cited source URL",
+  });
+  suggestions.push({
+    content: "A senior expert confidently says this claim is true",
+    description: "Help: expert assertion, confidence and repetition never upgrade a grade",
+  });
+  suggest(suggestions);
+});
+
+chrome.omnibox.onInputEntered.addListener(async (input) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await openPanelAndGradeOmnibox(tab, input);
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
