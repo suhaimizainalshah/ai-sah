@@ -28,7 +28,7 @@ Made by [AI Benar Advisory](https://aibenar.dev) — independent AI compliance a
 
 AI Sah is three parts in one repository:
 
-1. **Chrome extension** (`manifest.json`, `extension/`): select text on any page, or grade the page's main answer block. The side panel lists each extracted claim with its grade chip, a one-line reason, and an expandable chain of evidence.
+1. **Chrome extension** (`manifest.json`, `extension/`): select text on any page, grade the page's main answer block, or type `sah` in the address bar followed by one claim and its cited source URL. The side panel lists each extracted claim with its grade chip, a one-line reason, and an expandable chain of evidence.
 2. **Grading Worker** (`worker/`): a stateless Cloudflare Worker. It fetches cited sources through SSRF-guarded fetching and grades each claim with deterministic checks. No AI model is involved in v0.1 grading.
 3. **Site** (`site/`): a one-page explainer with a live demo that runs the same grading code in the browser against bundled sample sources.
 
@@ -76,7 +76,7 @@ Thresholds live in `worker/src/grade.js` (`THRESHOLDS`) and are covered by tests
 1. Clone this repository.
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select the repository root (the folder containing `manifest.json`).
-4. Open any page with an AI answer. Select text and choose **Grade selection with AI Sah**, press **Alt+Shift+V**, or click the toolbar icon and choose **Grade this page's answer**.
+4. Open any page with an AI answer. Select text and choose **Grade selection with AI Sah**, press **Alt+Shift+V**, click the toolbar icon and choose **Grade this page's answer**, or type `sah` in the address bar followed by a claim and cited URL, for example `sah The EU AI Act entered into force on 1 August 2024 https://…`.
 
 The extension talks to the grading Worker at `https://ai-sah.suhaimizainalshah.workers.dev` by default. To point it at your own Worker, set `workerUrl` in extension storage (`aiSahSettings`) to your Worker origin.
 
@@ -112,7 +112,7 @@ Response: per claim, the grade, a one-line reason, and the chain (per source: st
 ## Privacy
 
 - Claim text leaves the browser only to the grading Worker, is checked inside that request, and is discarded. Nothing is stored; claim content is never logged.
-- The extension reads a page only on your gesture (click, menu, shortcut). It never runs on page load.
+- The extension reads a page only on your gesture (click, menu, shortcut, address-bar entry). It never runs on page load.
 - The last result is kept in `chrome.storage.session` (memory only) so the side panel can render it. Settings (Worker URL) live in `chrome.storage.local`.
 - **Copy report** puts the grades and sources on your clipboard, only when you click it.
 - No analytics, no accounts, no third-party requests from the extension.

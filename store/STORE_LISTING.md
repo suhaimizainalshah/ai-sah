@@ -14,7 +14,7 @@ AI Sah checks whether the claims inside an AI answer are actually supported by t
 AI answers sound certain even when their citations are dead, paywalled, or say something else. AI Sah traces each claim back to its cited source, checks the link, and grades the chain of evidence, showing its working for every grade.
 
 HOW IT WORKS
-• Select any text, or click once to grade the page's main answer. AI Sah extracts the checkable factual claims and pairs each with its citation links.
+• Select any text, click once to grade the page's main answer, or type “sah” in the address bar followed by one claim and its cited source URL. AI Sah extracts checkable factual claims and pairs each with its citation links.
 • Each cited source is fetched and checked with deterministic tests: is the source live, does its text contain the claim (verbatim match and key-term coverage), and do the figures match?
 • The side panel lists every claim with its grade, a one-line reason, and an expandable "Chain of evidence" showing exactly what was checked: source status, coverage, longest match, figure matching, and the supporting excerpt.
 
@@ -28,7 +28,7 @@ THE METHOD
 For over a thousand years, scholars graded transmitted reports by their isnad, the chain of narrators carrying a report back to its source: sahih (sound), hasan (good), da'if (weak). The grade was never about whether the report sounded plausible. It was about whether the chain held. AI Sah borrows that discipline for machine text. It is an evidence method, not a religious ruling, and it makes no claim beyond what the sources support. Sah, pronounced sah, is Malay for valid.
 
 PRIVATE BY DESIGN
-• Reads a page only when you invoke it (click, right-click menu, or Alt+Shift+V). No always-on content script.
+• Reads a page only when you invoke it (click, right-click menu, Alt+Shift+V, or address-bar “sah” entry). No always-on content script.
 • Sends only the extracted claims and their citation links to the AI Sah grading Worker, which checks them inside the request and discards them. Nothing is stored; there are no accounts, analytics, or tracking.
 • Minimal permissions, and host access to the grading Worker alone. No broad site access.
 • Open source: read the rubric, run the tests, check the Worker yourself.
@@ -67,7 +67,7 @@ https://github.com/suhaimizainalshah/ai-sah/issues
 ## Test instructions for reviewers
 1. Install the extension and open any page containing an AI-style answer with citation links, or use the sample below.
 2. Select a sentence that contains a citation link, right-click, and choose "Grade selection with AI Sah" (or press Alt+Shift+V). The side panel opens and lists each claim with a grade chip.
-3. Alternatively click the AI Sah toolbar button, then "Grade this page's answer", to grade the page's main answer block.
+3. Alternatively click the AI Sah toolbar button, then "Grade this page's answer", to grade the page's main answer block. Or type `sah The EU AI Act entered into force on 1 August 2024 https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai` in the address bar and press Enter.
 4. Click "Chain of evidence" on any claim to see the checks: source status, term coverage, longest verbatim match, figure matching, and the supporting excerpt.
 Sample text to paste into any page or document: "The EU AI Act entered into force on 1 August 2024 [https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai]. AI tutors raise maths scores by 40 percent in primary schools." Expected: the first claim grades Verified (Sahih) with a live chain; the second, uncited claim grades Weak (Da'if).
 Note: grading calls the AI Sah Worker at ai-sah.suhaimizainalshah.workers.dev (GET /health returns {"ok":true,"service":"ai-sah","version":"0.1.5"}). The popup shows a "Grading service: connected (v0.1.4)" status line when the service is reachable. No account or credentials are required. If a cited source is paywalled or bot-protected (EUR-Lex, for example, currently answers automated fetches with a bot challenge), the claim grades Unverifiable (Silent) by design: AI Sah retries once with browser-like headers, then says so instead of guessing.

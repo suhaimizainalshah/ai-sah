@@ -37,6 +37,9 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "AI Sah: Claim Chain Checker",
+  "omnibox": {
+    "keyword": "sah"
+  },
   "permissions": [
     "activeTab",
     "scripting",
@@ -48,5 +51,5 @@
   "side_panel": {
     "default_path": "extension/sidepanel.html"
   },
-  "version": "0.1.5"
+  "version": "0.1.6"
 }

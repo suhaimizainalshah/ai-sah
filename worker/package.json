@@ -5,7 +5,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node --test test/grade.test.mjs"
+    "test": "node --test test/grade.test.mjs test/omnibox.test.mjs"
   },
   "type": "module",
   "version": "0.1.5"
